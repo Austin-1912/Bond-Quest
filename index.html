@@ -1,0 +1,146 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Austin & Saili: The Bond Quest</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1b1640;color:#fff3dc;font:16px ui-rounded,"Nunito",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{width:100%;height:100%;display:block}
+button,input{font:inherit;border:2px solid #b9a4ff;border-radius:24px;background:#2e2566dd;color:#fff3dc;padding:10px 16px}
+button:active,button.on{background:#ff7aa8;transform:scale(.94)}
+.box{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;width:min(90vw,360px)}
+h1{margin:0;font-size:26px;color:#ffb347}
+.pad{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px}
+.pad button{min-width:60px;height:60px;padding:0 10px}
+#L{left:calc(10px + env(safe-area-inset-left))}#Rr{right:calc(10px + env(safe-area-inset-right))}
+#top{position:fixed;top:8px;left:0;right:0;text-align:center;pointer-events:none;text-shadow:0 1px 3px #000}
+#ask{top:35%}[hidden]{display:none!important}
+</style></head><body>
+<canvas id="c"></canvas><div id="top"></div>
+<div id="menu" class="box"><h1>Austin &amp; Saili<br>The Bond Quest</h1><div>Two hearts. One adventure.</div>
+<button id="create">Create private room (Austin)</button>
+<input id="code" placeholder="Room code" maxlength="8" autocapitalize="characters">
+<button id="join">Join room (Saili)</button><button id="copy" hidden>Copy invitation link</button><div id="msg"></div></div>
+<div id="ask" class="box" hidden><div id="who"></div><button id="yes">💗 Accept</button><button id="no">Decline</button></div>
+<div id="play" hidden><div class="pad" id="L"><button data-k="l">◀</button><button data-k="r">▶</button></div>
+<div class="pad" id="Rr"><button id="hand">Hold hand</button><button data-k="run">Run</button><button data-k="a">Magic</button><button data-k="j">Jump</button></div></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="game.js"></script>
+<script>
+const $ = id => document.getElementById(id), cv = $('c'), x = cv.getContext('2d');
+const NAMES = ['Austin','Saili'], keys = ['l','r','j','run','a'];
+const blank = () => ({l:false,r:false,j:false,run:false,a:false});
+let me = 0, s = G.create(), view = null, conn = null, peer = null, mine = blank(), theirs = blank(), ping = 0, cam = 0;
+const say = t => $('msg').textContent = t;
+const send = m => conn && conn.open && conn.send(m);
+function show(playing) { $('menu').hidden = playing; $('play').hidden = !playing; if (!playing) $('ask').hidden = true; }
+function wire(c) {
+  conn = c;
+  c.on('open', () => { show(true); theirs = blank(); });
+  c.on('data', m => {
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'ping') send({t:'pong', n:m.n});
+    else if (m.t === 'pong') ping = Math.round(performance.now() - m.n);
+    else if (me === 0 && m.t === 'in') keys.forEach(k => theirs[k] = m.i?.[k] === true);
+    else if (me === 0 && m.t === 'act' && ['ask','yes','no','release'].includes(m.a)) G.act(s, 1, m.a);
+    else if (me === 1 && m.t === 'state') s = m.s;
+  });
+  c.on('close', () => {
+    if (conn !== c) return;
+    conn = null; G.release(s); s.req = null; theirs = blank(); show(false);
+    say(me ? 'Disconnected. Tap Join to reconnect.' : 'Saili disconnected. Game paused; waiting for her to rejoin.');
+  });
+}
+function start(host) {
+  if (!window.Peer) return say('Could not load the network library. Check your internet and reload.');
+  let code = $('code').value.trim().toUpperCase();
+  if (host) code = Array.from(crypto.getRandomValues(new Uint8Array(8)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
+  if (code.length !== 8) return say('Enter the 8-character room code.');
+  peer?.destroy(); conn = null; me = host ? 0 : 1; if (host) s = G.create(); view = null;
+  peer = host ? new Peer('bondquest-' + code) : new Peer();
+  say('Connecting…');
+  peer.on('open', () => {
+    if (host) {
+      say('Room code: ' + code + '. Waiting for Saili…'); $('copy').hidden = false;
+      $('copy').onclick = () => navigator.clipboard.writeText(location.href.split('#')[0] + '#' + code).then(() => say('Link copied. Code: ' + code));
+    } else if (!conn) {
+      wire(peer.connect('bondquest-' + code, {reliable:true}));
+      setTimeout(() => conn && !conn.open && say('No connection. Check the code, or try another network. Some mobile networks need a TURN relay.'), 12000);
+    }
+  });
+  peer.on('connection', c => { if (!host || conn?.open) return c.on('open', () => c.close()); wire(c); });
+  peer.on('disconnected', () => !peer.destroyed && peer.reconnect());
+  peer.on('error', e => say(e.type === 'peer-unavailable' ? 'Room not found. Check the code.' : 'Connection error: ' + e.type));
+}
+$('create').onclick = () => start(true);
+$('join').onclick = () => start(false);
+if (location.hash.length === 9) $('code').value = location.hash.slice(1);
+const act = a => me ? send({t:'act', a}) : G.act(s, 0, a);
+$('hand').onclick = () => act(s.link ? 'release' : 'ask');
+$('yes').onclick = () => act('yes'); $('no').onclick = () => act('no');
+function set(k, v) { if (mine[k] === v) return; mine[k] = v; if (me) send({t:'in', i:mine}); }
+document.querySelectorAll('[data-k]').forEach(b => {
+  const f = v => e => { e.preventDefault(); b.classList.toggle('on', v); set(b.dataset.k, v); };
+  b.onpointerdown = f(true); b.onpointerup = b.onpointercancel = b.onlostpointercapture = f(false);
+});
+const KEY = {ArrowLeft:'l', ArrowRight:'r', Space:'j', ShiftLeft:'run', KeyE:'a'};
+addEventListener('keydown', e => KEY[e.code] && set(KEY[e.code], true));
+addEventListener('keyup', e => KEY[e.code] && set(KEY[e.code], false));
+addEventListener('blur', () => keys.forEach(k => set(k, false)));
+setInterval(() => { if (me === 0) send({t:'state', s}); }, 50);
+setInterval(() => send({t:'ping', n:performance.now()}), 2000);
+
+const rect = (a,b,w,h,c) => { x.fillStyle = c; x.fillRect(a,b,w,h); };
+const dot = (a,b,r,c) => { x.fillStyle = c; x.beginPath(); x.arc(a,b,r,0,7); x.fill(); };
+const word = (t,a,b,c='#fff3dc',f=14) => { x.fillStyle = c; x.font = f+'px system-ui'; x.textAlign = 'center'; x.fillText(t,a,b); };
+function chibi(b, n, t) {
+  const cx = b.x+11, y = b.y, main = n ? '#a783e8' : '#ffa23a', step = Math.abs(b.vx) > .3 ? Math.sin(t/70)*4 : 0;
+  dot(cx, y+18, 22, n ? '#b9a4ff33' : '#ffb34733');
+  rect(cx-7+step/2, y+30, 5, 6, '#2b2038'); rect(cx+2-step/2, y+30, 5, 6, '#2b2038');
+  x.fillStyle = main; x.beginPath(); x.roundRect(cx-9, y+17, 18, 15, 7); x.fill();
+  if (n) dot(cx-b.face*9, y+12, 7, '#2a1b2e');
+  dot(cx, y+9, 12, '#2a1b2e'); dot(cx+b.face, y+11, 10, '#e8b48c');
+  dot(cx-3+b.face*2, y+11, 1.8, '#1b1020'); dot(cx+4+b.face*2, y+11, 1.8, '#1b1020');
+  word(n ? '☾' : '☀', cx, y+29, '#fff3dc', 11); word(NAMES[n], cx, y-10, '#fff3dc', 11);
+}
+function draw(t) {
+  const W = cv.width = innerWidth, H = cv.height = innerHeight, k = Math.min(H/360, W/560);
+  view ||= s.p.map(b => ({...b}));
+  s.p.forEach((b,n) => { const v = view[n], far = Math.abs(b.x-v.x) > 100, q = me && !far ? .4 : 1; Object.assign(v, b, {x:v.x+(b.x-v.x)*q, y:v.y+(b.y-v.y)*q}); });
+  const sky = x.createLinearGradient(0,0,0,H); sky.addColorStop(0,'#1b1640'); sky.addColorStop(1,'#e98aa5');
+  rect(0,0,W,H,sky);
+  cam = Math.max(0, Math.min(1900-W/k, view[me].x - W/k/2));
+  x.save(); x.translate(0, (H-360*k)/2); x.scale(k,k);
+  for (let i=0;i<12;i++) { const m = i*260 - cam*.3; x.fillStyle = '#4b3f7d'; x.beginPath(); x.moveTo(m-180,300); x.lineTo(m,110); x.lineTo(m+180,300); x.fill(); dot(m,120,12,'#f4efff'); }
+  x.translate(-cam, 0);
+  for (let i=60;i<1900;i+=170) if (i<600 || (i>900 && i<1300) || i>1620) { x.fillStyle = '#1f4a4a'; x.beginPath(); x.moveTo(i-22,300); x.lineTo(i,230); x.lineTo(i+22,300); x.fill(); }
+  rect(640,318,240,42,'#5fa8d3');
+  for (const [a,w] of [[0,640],[880,460],[1600,300]]) { rect(a,300,w,60,'#5a3f55'); rect(a,300,w,8,'#f4f7ff'); }
+  rect(1040,240,120,14,'#8a5a44');
+  if (s.moon || s.locked) rect(640,300,240,8,'#cdbcff');
+  if (s.link) rect(1340,300,260,8,'#ff9dbd'); else word('♡ cross together ♡', 1470, 290, '#ffc4d6');
+  rect(380,0,18, s.gate ? 40 : 300, '#8a5a44');
+  for (const p of [300,470]) rect(p-22,296,44,5,'#ffd166');
+  if (s.rock) { rect(540,170,34,130,'#777089'); word('☀ cracked', 557, 160); }
+  word('☾', 610, 290, '#d8ccff', 26); word(s.locked ? '☀ lit' : '☀', 920, 290, '#ffb347', 24);
+  word('Stand on a plate for each other', 260, 120); word('Saili holds ☾ magic, Austin lights ☀', 740, 140); word('🏕 Camp', 1830, 270, '#fff3dc', 22);
+  for (const h of s.hearts) if (!h.got) word('♥', h.x, h.y+6+Math.sin(t/300+h.x)*3, '#ff5c93', 20);
+  view.forEach((b,n) => chibi(b,n,t));
+  if (s.link) { const [a,b] = view, m = (a.x+b.x)/2+11, y = (a.y+b.y)/2+24;
+    x.strokeStyle = '#e8b48c'; x.lineWidth = 4; x.beginPath(); x.moveTo(a.x+11,a.y+22); x.quadraticCurveTo(m,y+6,b.x+11,b.y+22); x.stroke();
+    word('♥', m, a.y-18-Math.sin(t/200)*4, '#ff5c93', 18); }
+  x.restore();
+}
+function hud() {
+  const got = s.hearts.filter(h => h.got).length;
+  if (s.done) { try { localStorage.bq = JSON.stringify({done:true, hearts:Math.max(got, JSON.parse(localStorage.bq||'{}').hearts||0)}); } catch {} }
+  $('top').textContent = !$('play').hidden ? (s.done ? `You made it together! ${got}/6 hearts in ${Math.round(s.time/60)}s` : `♥ ${got}/6   ${ping} ms` + (s.link ? `   ${NAMES[s.link.leader]} leads` : '')) : '';
+  $('hand').textContent = s.link ? 'Release' : 'Hold hand';
+  $('ask').hidden = $('play').hidden || !s.req || s.req.from === me;
+  if (s.req) $('who').textContent = NAMES[s.req.from] + ' wants to hold your hand.';
+}
+let last = 0, acc = 0;
+requestAnimationFrame(function loop(t) {
+  acc += Math.min(100, t-last); last = t;
+  while (acc >= 1000/60) { if (me === 0 && conn?.open) G.step(s, [mine, theirs]); acc -= 1000/60; }
+  draw(t); hud(); requestAnimationFrame(loop);
+});
+</script></body></html>
