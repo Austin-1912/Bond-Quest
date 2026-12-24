@@ -4,7 +4,7 @@ const NAMES = ['Austin','Saili'], KEYS = ['l','r','j','run','a'], blank = () => 
 let mode = 'menu', me = 0, s = G.create(), conn = null, peer = null, mine = blank(), theirs = blank(), ping = 0, soloYes = 0, toast = '', toastT = 0;
 const quick = [{}, {}]; // taps shorter than one frame still count
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('bq-'+k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('bq-'+k, JSON.stringify(v)); } catch {} } };
-const say = t => $('msg').textContent = t, send = m => conn?.open && conn.send(m), tell = t => { toast = t; toastT = performance.now()+2200; };
+const say = t => $('msg').textContent = t, send = (m, now) => conn?.open && (conn.relay ? conn.send(m, now) : conn.send(m)), tell = t => { toast = t; toastT = performance.now()+2200; };
 const hosting = () => mode === 'solo' || mode === 'host' && !!conn?.open;
 const best = n => store.get(n ? 'best'+n : 'best'); let pick = Math.max(0, G.levels.findIndex((l, i) => !best(i))); s = G.create(pick);
 
@@ -35,41 +35,84 @@ function swap() { if (mode !== 'solo' || s.done) return; me = 1-me; const h = {.
 $('swap').onclick = swap;
 
 // ---------- online ----------
-function closeNet() { const p = peer; peer = null; conn = null; p?.destroy(); $('copy').hidden = true; }
-function wire(c, m) {
-  let got = false; conn = c;
-  c.on('open', () => { if (m === 'guest') me = 1; wake(); go(m); say(''); });
-  c.on('data', d => {
-    if (conn !== c || !d || typeof d !== 'object') return;
-    if (d.t === 'ping') send({t:'pong', n:d.n}); else if (d.t === 'pong') ping = Math.round(performance.now()-d.n);
-    else if (m === 'host') { if (d.t === 'in') KEYS.forEach(k => { const v = d.i?.[k] === true; if (v && !theirs[k]) quick[1][k] = true; theirs[k] = v; }); else if (d.t === 'act' && ['ask','yes','no','release'].includes(d.a)) G.act(s, 1, d.a); else if ((d.t === 'again' || d.t === 'next') && s.done) $(d.t).onclick(); }
-    else if (d.t === 'state' && Array.isArray(d.s?.p) && d.s.p.length === 2) { got = true; if (!G.levels[d.s.lv]) return; const fresh = s.done && !d.s.done || s.lv !== d.s.lv; s = d.s; if (!fresh) { if (!buf.length || s.time > buf[buf.length-1].f) buf.push(pose()); if (buf.length > 12) buf.shift(); } if (fresh) { $('end').hidden = true; resetView(); } }
-  });
-  c.on('close', () => { if (conn !== c) return; conn = null; G.release(s); s.req = null; go('menu'); if (m === 'host') $('copy').hidden = false; say(m === 'guest' ? (got ? 'Disconnected. Tap Join to come back.' : 'That room already has two players.') : 'Saili disconnected. The game is paused here until she rejoins with the same code.'); });
+// Two routes: a direct phone-to-phone link (fastest), and an encrypted relay for networks that block it.
+// The guest uses whichever opens first; the host accepts whichever the guest says hello on.
+let relay = null, timers = [], guestId = '', heard = 0, hostIn = blank(), gf = 0, frame = 0, hist = [], left = false, sure = false;
+const myId = (() => { try { return sessionStorage.bqId ||= Relay.id(8); } catch { return Relay.id(8); } })();
+const later = (f, ms) => timers.push(setTimeout(f, ms));
+function closeNet() { timers.forEach(clearTimeout); timers = []; const p = peer, q = relay, c = conn; peer = relay = conn = null; if (c?.open) { try { c.send({t:'bye'}); } catch {} } q?.end(); setTimeout(() => p?.destroy(), c ? 200 : 0); $('copy').hidden = true; }
+function lost(c) {
+  if (conn !== c) return; conn = null; const was = mode; G.release(s); s.req = null; go('menu');
+  if (was === 'guest') { if (left) return say('Austin left the room.'); if (sure) { start(false, 'Connection dropped. Reconnecting…'); } else say('Disconnected. Tap Join to come back.'); }
+  else { $('copy').hidden = false; say(left || c.bye ? 'Saili left. She can rejoin with the same code.' : 'Saili’s connection dropped. The game is paused until she is back.'); }
 }
-function start(host) {
-  if (!window.Peer) return say('The online part did not load. Check your internet and reload.');
+function common(c, d) { if (d.t === 'ping') c.send({t:'pong', n:d.n}); else if (d.t === 'pong') ping = Math.round(performance.now()-d.n); else if (d.t === 'bye') { left = true; c.close(); lost(c); } else return false; return true; }
+function hostWire(c) {
+  c.on('data', d => {
+    if (!d || typeof d !== 'object') return;
+    if (d.t === 'hello' && conn !== c) {
+      if (conn?.open && guestId !== d.id) { c.send({t:'full'}); setTimeout(() => c.close(), 600); return; }
+      const old = conn?.open ? conn : null; conn = c; guestId = d.id; left = false; theirs = blank(); if (old) { try { old.close(); } catch {} } if (mode !== 'host') { me = 0; wake(); go('host'); say(''); } c.send({t:'welcome'}); return;
+    }
+    if (conn !== c || common(c, d)) return;
+    if (d.t === 'in') { let changed = false; KEYS.forEach(k => { const v = d.i?.[k] === true; if (v !== theirs[k]) changed = true; if (v && !theirs[k]) quick[1][k] = true; theirs[k] = v; }); if (Number.isFinite(d.f) && (changed || Math.abs(d.f-gf) > 20)) gf = d.f; }
+    else if (d.t === 'act' && ['ask','yes','no','release'].includes(d.a)) G.act(s, 1, d.a);
+    else if ((d.t === 'again' || d.t === 'next') && s.done) $(d.t).onclick();
+  });
+  c.on('close', () => lost(c));
+}
+function guestWire(c, code) {
+  c.on('open', () => { if (conn?.open) return c.close(); conn = c; left = false; c.send({t:'hello', id:myId}); });
+  c.on('data', d => {
+    if (conn !== c || !d || typeof d !== 'object') return; heard = performance.now(); if (common(c, d)) return;
+    if (d.t === 'full') { closeNet(); return say('That room already has two players.'); }
+    if (d.t === 'state' && Array.isArray(d.s?.p) && d.s.p.length === 2 && G.levels[d.s.lv]) {
+      if (mode !== 'guest') { timers.forEach(clearTimeout); timers = []; sure = true; me = 1; wake(); s = d.s; go('guest'); say(''); }
+      settle(d);
+    }
+  });
+  c.on('close', () => lost(c));
+}
+// Guest: play ahead of the host. Take the host's state, then replay my own button presses it has not seen yet.
+function settle(d) {
+  const was = s, fresh = s.done && !d.s.done || s.lv !== d.s.lv; KEYS.forEach(k => hostIn[k] = d.i?.[k] === true); s = d.s; const done = s.done;
+  if (fresh) { $('end').hidden = true; resetView(); return; }
+  const behind = Math.max(0, Math.min(75, Math.round(frame-(Number.isFinite(d.g) ? d.g : frame)))); if (!done) for (let k = behind; k > 0; k--) { from = pose(); G.step(s, [hostIn, hist[(frame-k+1)%128] || mine]); s.done = false; }
+  if (!!was.link === !!s.link) s.p.forEach((b, n) => { const dx = was.p[n].x-b.x, dy = was.p[n].y-b.y; if (Math.abs(dx) < 140 && Math.abs(dy) < 140) { V.p[n].ox += dx; V.p[n].oy += dy; } });
+  const a = wasV(was), b = wasV(s); V.off = V.off.map((o, i) => Math.abs(a[i]-b[i]) < 90 ? o+a[i]-b[i] : o);
+}
+const wasV = q => [q.ly, q.cx, q.bx, q.sea, q.tide, q.tilt];
+function start(host, note0) {
   let code = $('code').value.trim().toUpperCase();
   if (host) code = Array.from(crypto.getRandomValues(new Uint8Array(8)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
   if (!/^[A-Z2-9]{8}$/.test(code)) return say('Enter the 8-character room code.');
-  closeNet(); wake(); me = host ? 0 : 1; s = G.create(pick); const opt = window.BQ_PEER || {}, p = peer = host ? new Peer('bondquest-'+code, opt) : new Peer(opt);
-  say('Connecting…');
-  p.on('open', () => { if (peer !== p) return;
-    if (host) { say(`Room code ${code}. Waiting for Saili…`); $('copy').hidden = false; $('copy').onclick = () => navigator.clipboard.writeText(location.href.split('#')[0]+'#'+code).then(() => say(`Link copied. Room code ${code}`), () => say(`Could not copy. Send her this room code: ${code}`)); }
-    else if (!conn) { const c = p.connect('bondquest-'+code, {reliable:true}); wire(c, 'guest'); setTimeout(() => peer === p && !c.open && say('No connection yet. Check the code, or try another network: some mobile networks block direct connections.'), 12000); } });
-  p.on('connection', c => { if (!host || conn?.open) return c.on('open', () => c.close()); wire(c, 'host'); });
-  p.on('disconnected', () => { if (peer === p && !p.destroyed) p.reconnect(); });
-  p.on('error', e => peer === p && say(e.type === 'peer-unavailable' ? 'Room not found. Check the code.' : 'Connection problem: '+e.type));
+  closeNet(); wake(); left = sure = false; me = host ? 0 : 1; s = G.create(pick); resetView(); say(note0 || (host ? 'Opening the room…' : 'Looking for Austin…'));
+  const opt = window.BQ_PEER || {}, live = () => peer === p && !conn?.open; let p = null, shown = false;
+  if (host) {
+    const ready = () => { if (shown) return; shown = true; if (mode === 'menu') say(`Room code ${code}. Keep this page open while Saili joins.`); $('copy').hidden = false; $('copy').onclick = () => navigator.clipboard.writeText(location.href.split('#')[0]+'#'+code).then(() => say(`Link copied. Send it to Saili, then come back to this page. Room code ${code}`), () => say(`Could not copy. Send her this room code: ${code}`)); };
+    relay = Relay.join(code, 'host', {onReady:ready, onLink:hostWire}); later(() => !shown && say('Could not reach the internet services. Check your connection and create the room again.'), 15000);
+    if (window.Peer) { p = peer = new Peer('bondquest-'+code, opt); p.on('open', ready); p.on('connection', hostWire); }
+  } else {
+    const viaRelay = () => { if (!relay && !conn?.open) relay = Relay.join(code, 'guest', {onLink:c => guestWire(c, code)}); };
+    if (window.Peer) { p = peer = new Peer(opt); p.on('open', () => { if (live()) guestWire(p.connect('bondquest-'+code, {reliable:true}), code); }); }
+    later(viaRelay, window.Peer ? 3500 : 0); if (p) p.on('error', viaRelay);
+    later(() => { if (!conn?.open && !note0) say('Direct link blocked. Trying the backup route…'); }, 5000);
+    later(() => { if (mode === 'menu') say('Still looking. Ask Austin to keep the game open on his screen, and check the room code.'); }, 16000);
+    later(() => { if (mode === 'menu') { closeNet(); say('Could not find the room. Ask Austin to create a new one, then use the new code.'); } }, 75000);
+  }
+  if (p) { p.on('disconnected', () => { if (peer === p && !p.destroyed) setTimeout(() => peer === p && !p.destroyed && p.reconnect(), 1500); }); if (host) p.on('error', () => {}); }
 }
 $('create').onclick = () => start(true); $('join').onclick = () => start(false);
 if (/^#[A-Z2-9]{8}$/.test(location.hash)) { $('code').value = location.hash.slice(1); say('Room code filled in. Tap Join.'); }
-setInterval(() => { if (mode === 'host') send({t:'state', s}); }, 33); setInterval(() => send({t:'ping', n:performance.now()}), 2000);
+// over the relay only about seven updates a second go out; the guest fills the gaps itself
+setInterval(() => { if (mode === 'host') send({t:'state', s, i:mine, g:gf}); }, 40);
+setInterval(() => { if (mode === 'guest') send({t:'in', i:mine, f:frame}); }, 250); setInterval(() => send({t:'ping', n:performance.now()}), 2000);
 
 // ---------- controls ----------
 const act = a => mode === 'guest' ? send({t:'act', a}) : G.act(s, me, a);
 function hand() { if (s.link) return act('release'); if (s.req) return; if (!G.near(s)) return tell(`Move closer to ${NAMES[1-me]} to hold hands`); act('ask'); if (mode === 'solo' && s.req) soloYes = 22; }
 $('hand').onclick = hand; $('yes').onclick = () => act('yes'); $('no').onclick = () => act('no');
-function set(k, v) { if (mine[k] === v) return; mine[k] = v; if (v) quick[me][k] = true; if (mode === 'guest') send({t:'in', i:mine}); }
+function set(k, v) { if (mine[k] === v) return; mine[k] = v; if (v) quick[me][k] = true; if (mode === 'guest') send({t:'in', i:mine, f:frame+1}, true); if (mode === 'host' && conn?.relay) send({t:'state', s, i:mine, g:gf}, true); }
 document.querySelectorAll('[data-k]').forEach(b => { const f = v => e => { e.preventDefault(); if (v) { wake(); try { b.setPointerCapture(e.pointerId); } catch {} } b.classList.toggle('on', v); set(b.dataset.k, v); }; b.onpointerdown = f(true); b.onpointerup = b.onpointercancel = b.onlostpointercapture = f(false); });
 const MAP = {ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',Space:'j',ArrowUp:'j',KeyW:'j',ShiftLeft:'run',ShiftRight:'run',KeyE:'a'};
 addEventListener('keydown', e => { if (mode === 'menu' || s.done || e.target.matches?.('input')) return; const k = MAP[e.code]; if (k) { e.preventDefault(); set(k, true); } else if (!e.repeat && e.code === 'KeyH') hand(); else if (!e.repeat && (e.code === 'KeyQ' || e.code === 'Tab')) { if (mode === 'solo') { e.preventDefault(); swap(); } } });
@@ -77,10 +120,10 @@ addEventListener('keyup', e => MAP[e.code] && set(MAP[e.code], false)); addEvent
 
 // ---------- view ----------
 let last = 0, acc = 0; const STEP = 1000/60;
-let from = null, buf = [], head = 0; // last step (local) and recent updates (guest), for in-between frames
+let from = null; // last step for in-between frames
 const pose = () => ({f:s.time, p:s.p.map(b => [b.x, b.y]), v:[s.ly, s.cx, s.bx, s.sea, s.tide, s.tilt]});
 let V, old, parts = [], VW, VH, K, cam;
-function resetView() { Art.init(s.lv); L = G.levels[s.lv]; V = {p:s.p.map((b, n) => ({...b, n, ox:0, oy:0, sq:0, sv:0, air:0, svy:0})), gateA:0, bondA:0, rockA:s.rock ? 0 : 1, awnA:s.awn ? 1 : 0, stoneA:[0,0,0], boing:{}, gy:s.p[me].y}; from = null; buf = []; head = 0; old = snap(); parts = []; cam = null; }
+function resetView() { Art.init(s.lv); L = G.levels[s.lv]; V = {p:s.p.map((b, n) => ({...b, n, ox:0, oy:0, sq:0, sv:0, air:0, svy:0})), gateA:0, bondA:0, rockA:s.rock ? 0 : 1, awnA:s.awn ? 1 : 0, stoneA:[0,0,0], boing:{}, gy:s.p[me].y}; from = null; V.off = [0,0,0,0,0,0]; old = snap(); parts = []; cam = null; }
 const snap = () => ({hs:[...s.hearts], h:s.hearts.filter(Boolean).length, rock:s.rock, link:!!s.link, moon:s.moon, locked:s.locked, power:s.power, frozen:s.frozen, frost:s.frost, fire:s.fire, wheel:s.wheel, burn:s.lamps.filter(Boolean).length, shade:s.shade.filter(Boolean).length, show:s.show, sym:s.sym, gar:s.gar.filter(Boolean).length, up:s.gar.filter(g => g === 3).length, sunT:s.sunT, moonT:s.moonT, grand:s.grand, swept:s.swept, ebb:s.ebb, afloat:s.afloat, awn:s.awn, down2:s.down2, bv:Math.abs(s.bv) > .3, fl:s.floes.filter(c => c >= 55).length, gate:s.gate, done:s.done, falls:s.falls, p:s.p.map(b => ({...b}))});
 const spark = (px, py, n, col, sp = 3, up = 0) => { for (let i=0;i<n;i++) { const a = Math.random()*7, v = Math.random()*sp; parts.push({x:px, y:py, vx:Math.cos(a)*v, vy:Math.sin(a)*v-up, l:1, d:.012+Math.random()*.02, r:3+Math.random()*7, col, g:.03}); } };
 const flies = Array.from({length:34}, (_, i) => ({x:Math.random(), y:Math.random(), z:.3+Math.random()*.7, f:Math.random()*7, c:i%4 ? '170,225,255' : '255,205,120'}));
@@ -121,12 +164,11 @@ function petals(t) { const n = s.done ? 34 : s.grand ? 20 : 0; for (const q of f
 function draw(t, dt) {
   const f = Math.min(3, dt/16.7), guest = mode === 'guest'; react();
   let A = pose(), B = A, k = 1;
-  if (guest && buf.length > 1) { const end = buf[buf.length-1].f; head += dt/16.667; const d = end-5-head; head = Math.abs(d) > 30 ? end-5 : head+d*.06; let q = buf.length-1; while (q > 1 && buf[q-1].f > head) q--; A = buf[q-1]; B = buf[q]; k = Math.max(0, Math.min(1, (head-A.f)/Math.max(1, B.f-A.f))); }
-  else if (!guest && from) { A = from; k = Math.min(1, acc/STEP); }
-  const mix = (a, b, far) => Math.abs(b-a) > far ? b : a+(b-a)*k, now = A.v.map((v, q) => mix(v, B.v[q], 90));
+  if (from) { A = from; k = Math.min(1, acc/STEP); }
+  const mix = (a, b, far) => Math.abs(b-a) > far ? b : a+(b-a)*k, now = A.v.map((v, q) => mix(v, B.v[q], 90)+V.off[q]); V.off = V.off.map(o => o*.85**f);
   s.p.forEach((b, n) => { const v = V.p[n], [ax, ay] = A.p[n], [bx, by] = B.p[n], jump = Math.abs(bx-ax) > 90 || Math.abs(by-ay) > 90, air = b.coy < 4 && !s.done ? 1 : 0; let {ox, oy, sq, sv, svy} = v; const up = v.air+(air-v.air)*(1-.8**f);
     svy += ((air ? b.vy : 0)-svy)*(1-.72**f); const goal = air ? -Math.min(.42, Math.abs(svy)*.05) : 0; for (let e = f; e > 0; e -= .5) { const h = Math.min(.5, e); sv += ((goal-sq)*.2-sv*.34)*h; sq += sv*h; }
-    Object.assign(v, b, {x:jump ? bx : ax+(bx-ax)*k, y:jump ? by : ay+(by-ay)*k, n, ox:ox*.82**f, oy:oy*.82**f, sq:Math.max(-.6, Math.min(.9, sq)), sv, svy, air:up}); });
+    Object.assign(v, b, {x:jump ? bx : ax+(bx-ax)*k, y:jump ? by : ay+(by-ay)*k, n, ox:ox*(guest && n !== me && !s.link ? .88 : .82)**f, oy:oy*(guest && n !== me && !s.link ? .88 : .82)**f, sq:Math.max(-.6, Math.min(.9, sq)), sv, svy, air:up}); });
   V.rockA += ((s.rock?0:1)-V.rockA)*.035*f; if (V.rockA > .97) V.rockA = 1; V.awnA += ((s.awn?1:0)-V.awnA)*.1*f; if (s.lv === 2) L.stones.forEach((q, i) => V.stoneA[i] += ((G.lit(s,q)?1:0)-V.stoneA[i])*.2*f);
   const [ly, cx, bx, sea, tide, tilt] = now, S = {...s, ly, cx, bx, sea, tide, tilt, gateA:V.gateA, bondA:V.bondA, rockA:V.rockA, awnA:V.awnA, stoneA:V.stoneA, boing:V.boing, time:s.time-1+k};
   const sit = s.done && (s.lv === 1 || s.lv === 2), seat = s.lv === 2 ? L.sunset : L.fire; V.sit = sit ? Math.min(1, (V.sit || 0)+.03*f) : 0; const P = V.p.map((v, n) => sit ? {...v, x:v.x+(seat-(n ? 74 : 104)-v.x)*V.sit, air:0, sq:0, y:v.y-7*V.sit-Math.sin(V.sit*Math.PI)*12, face:1, vx:0, vy:0, coy:6, cast:0} : {...v, x:v.x+v.ox, y:v.y+v.oy}); V.gateA += ((s.gate?1:0)-V.gateA)*.14*f; V.bondA += ((s.link?1:0)-V.bondA)*.1*f; for (const k in V.boing) V.boing[k] *= .86**f;
@@ -151,16 +193,16 @@ let tipOld = '', lk = '';
 function hud(t) {
   if (mode === 'menu') { $('ask').hidden = true; return; }
   const put = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
-  put('tip', s.done ? '' : t < toastT && toast ? toast : s.time < 420 && mode === 'solo' && s.lv === 0 ? 'You control both. Swap changes who you move' : G.hint(s));
-  put('num', `${old.h}/${L.hearts.length}` + (mode !== 'solo' ? `  ${ping} ms` : '')); put('handT', s.link ? 'Let go' : 'Hold'); $('hand').classList.toggle('dim', !s.link && !G.near(s)); $('magic').dataset.n = me; $('swap').setAttribute('aria-label', 'Swap to '+NAMES[1-me]);
+  put('tip', mode === 'guest' && performance.now()-heard > 2500 ? 'Waiting for Austin’s phone…' : s.done ? '' : t < toastT && toast ? toast : s.time < 420 && mode === 'solo' && s.lv === 0 ? 'You control both. Swap changes who you move' : G.hint(s));
+  put('num', `${old.h}/${L.hearts.length}` + (mode !== 'solo' ? `  ${ping} ms${conn?.relay ? ' relay' : ''}` : '')); put('handT', s.link ? 'Let go' : 'Hold'); $('hand').classList.toggle('dim', !s.link && !G.near(s)); $('magic').dataset.n = me; $('swap').setAttribute('aria-label', 'Swap to '+NAMES[1-me]);
   $('ask').hidden = mode === 'solo' || !s.req || s.req.from === me; if (s.req) put('who', `${NAMES[s.req.from]} wants to hold your hand.`);
 }
 function loop(t) {
   const dt = Math.min(100, t-last); last = t; acc += dt;
-  while (acc >= STEP) { acc -= STEP; if (hosting()) { from = pose(); const i = [blank(), blank()]; i[me] = mine; if (mode === 'host') i[1] = theirs; quick.forEach((q, n) => { i[n] = {...i[n], ...q}; for (const k in q) delete q[k]; }); G.step(s, i); if (soloYes && !--soloYes && mode === 'solo') G.act(s, 1-me, 'yes'); } }
+  while (acc >= STEP) { acc -= STEP; if (hosting()) { from = pose(); const i = [blank(), blank()]; i[me] = mine; if (mode === 'host') i[1] = theirs; quick.forEach((q, n) => { i[n] = {...i[n], ...q}; for (const k in q) delete q[k]; }); G.step(s, i); if (mode === 'host') gf++; if (soloYes && !--soloYes && mode === 'solo') G.act(s, 1-me, 'yes'); } else if (mode === 'guest' && performance.now()-heard < 1500) { frame++; const i = hist[frame%128] = {...mine, ...quick[1]}; quick[1] = {}; if (!s.done) { from = pose(); G.step(s, [hostIn, i]); s.done = false; } } }
   draw(t, dt); hud(t); requestAnimationFrame(loop);
 }
 const hot = window.claude?.hot, boot = d => { picked(); if (d?.s?.p) solo({...G.create(d.s.lv || 0), ...d.s}, d.me); requestAnimationFrame(loop); };
 hot?.snapshot?.(() => mode === 'solo' ? {s, me} : {}); hot?.ready ? hot.ready(boot) : boot(hot?.data);
-if (window.BQ_TEST) window.BQ = {get s() { return s; }, get mode() { return mode; }, get me() { return me; }, get V() { return V; }, swap, set, hand, reset:resetView};
+if (window.BQ_TEST) window.BQ = {get s() { return s; }, get mode() { return mode; }, get me() { return me; }, get V() { return V; }, get relay() { return !!conn?.relay; }, get conn() { return conn; }, swap, set, hand, reset:resetView};
 }
