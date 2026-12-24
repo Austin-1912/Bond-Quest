@@ -1,146 +1,73 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Austin & Saili: The Bond Quest</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#071027"><title>Austin &amp; Saili: The Bond Quest</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&display=swap"></head><body>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:#1b1640;color:#fff3dc;font:16px ui-rounded,"Nunito",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
-canvas{width:100%;height:100%;display:block}
-button,input{font:inherit;border:2px solid #b9a4ff;border-radius:24px;background:#2e2566dd;color:#fff3dc;padding:10px 16px}
-button:active,button.on{background:#ff7aa8;transform:scale(.94)}
-.box{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;width:min(90vw,360px)}
-h1{margin:0;font-size:26px;color:#ffb347}
-.pad{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px}
-.pad button{min-width:60px;height:60px;padding:0 10px}
-#L{left:calc(10px + env(safe-area-inset-left))}#Rr{right:calc(10px + env(safe-area-inset-right))}
-#top{position:fixed;top:8px;left:0;right:0;text-align:center;pointer-events:none;text-shadow:0 1px 3px #000}
-#ask{top:35%}[hidden]{display:none!important}
-</style></head><body>
-<canvas id="c"></canvas><div id="top"></div>
-<div id="menu" class="box"><h1>Austin &amp; Saili<br>The Bond Quest</h1><div>Two hearts. One adventure.</div>
-<button id="create">Create private room (Austin)</button>
-<input id="code" placeholder="Room code" maxlength="8" autocapitalize="characters">
-<button id="join">Join room (Saili)</button><button id="copy" hidden>Copy invitation link</button><div id="msg"></div></div>
-<div id="ask" class="box" hidden><div id="who"></div><button id="yes">💗 Accept</button><button id="no">Decline</button></div>
-<div id="play" hidden><div class="pad" id="L"><button data-k="l">◀</button><button data-k="r">▶</button></div>
-<div class="pad" id="Rr"><button id="hand">Hold hand</button><button data-k="run">Run</button><button data-k="a">Magic</button><button data-k="j">Jump</button></div></div>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js"></script>
-<script>
-const $ = id => document.getElementById(id), cv = $('c'), x = cv.getContext('2d');
-const NAMES = ['Austin','Saili'], keys = ['l','r','j','run','a'];
-const blank = () => ({l:false,r:false,j:false,run:false,a:false});
-let me = 0, s = G.create(), view = null, conn = null, peer = null, mine = blank(), theirs = blank(), ping = 0, cam = 0;
-const say = t => $('msg').textContent = t;
-const send = m => conn && conn.open && conn.send(m);
-function show(playing) { $('menu').hidden = playing; $('play').hidden = !playing; if (!playing) $('ask').hidden = true; }
-function wire(c) {
-  conn = c;
-  c.on('open', () => { show(true); theirs = blank(); });
-  c.on('data', m => {
-    if (!m || typeof m !== 'object') return;
-    if (m.t === 'ping') send({t:'pong', n:m.n});
-    else if (m.t === 'pong') ping = Math.round(performance.now() - m.n);
-    else if (me === 0 && m.t === 'in') keys.forEach(k => theirs[k] = m.i?.[k] === true);
-    else if (me === 0 && m.t === 'act' && ['ask','yes','no','release'].includes(m.a)) G.act(s, 1, m.a);
-    else if (me === 1 && m.t === 'state') s = m.s;
-  });
-  c.on('close', () => {
-    if (conn !== c) return;
-    conn = null; G.release(s); s.req = null; theirs = blank(); show(false);
-    say(me ? 'Disconnected. Tap Join to reconnect.' : 'Saili disconnected. Game paused; waiting for her to rejoin.');
-  });
-}
-function start(host) {
-  if (!window.Peer) return say('Could not load the network library. Check your internet and reload.');
-  let code = $('code').value.trim().toUpperCase();
-  if (host) code = Array.from(crypto.getRandomValues(new Uint8Array(8)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
-  if (code.length !== 8) return say('Enter the 8-character room code.');
-  peer?.destroy(); conn = null; me = host ? 0 : 1; if (host) s = G.create(); view = null;
-  peer = host ? new Peer('bondquest-' + code) : new Peer();
-  say('Connecting…');
-  peer.on('open', () => {
-    if (host) {
-      say('Room code: ' + code + '. Waiting for Saili…'); $('copy').hidden = false;
-      $('copy').onclick = () => navigator.clipboard.writeText(location.href.split('#')[0] + '#' + code).then(() => say('Link copied. Code: ' + code));
-    } else if (!conn) {
-      wire(peer.connect('bondquest-' + code, {reliable:true}));
-      setTimeout(() => conn && !conn.open && say('No connection. Check the code, or try another network. Some mobile networks need a TURN relay.'), 12000);
-    }
-  });
-  peer.on('connection', c => { if (!host || conn?.open) return c.on('open', () => c.close()); wire(c); });
-  peer.on('disconnected', () => !peer.destroyed && peer.reconnect());
-  peer.on('error', e => say(e.type === 'peer-unavailable' ? 'Room not found. Check the code.' : 'Connection error: ' + e.type));
-}
-$('create').onclick = () => start(true);
-$('join').onclick = () => start(false);
-if (location.hash.length === 9) $('code').value = location.hash.slice(1);
-const act = a => me ? send({t:'act', a}) : G.act(s, 0, a);
-$('hand').onclick = () => act(s.link ? 'release' : 'ask');
-$('yes').onclick = () => act('yes'); $('no').onclick = () => act('no');
-function set(k, v) { if (mine[k] === v) return; mine[k] = v; if (me) send({t:'in', i:mine}); }
-document.querySelectorAll('[data-k]').forEach(b => {
-  const f = v => e => { e.preventDefault(); b.classList.toggle('on', v); set(b.dataset.k, v); };
-  b.onpointerdown = f(true); b.onpointerup = b.onpointercancel = b.onlostpointercapture = f(false);
-});
-const KEY = {ArrowLeft:'l', ArrowRight:'r', Space:'j', ShiftLeft:'run', KeyE:'a'};
-addEventListener('keydown', e => KEY[e.code] && set(KEY[e.code], true));
-addEventListener('keyup', e => KEY[e.code] && set(KEY[e.code], false));
-addEventListener('blur', () => keys.forEach(k => set(k, false)));
-setInterval(() => { if (me === 0) send({t:'state', s}); }, 50);
-setInterval(() => send({t:'ping', n:performance.now()}), 2000);
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{color-scheme:dark}
+html,body{height:100%;margin:0;overflow:hidden;background:#071027}
+body{color:#f4efff;font:600 16px/1.4 "Grandstander","Trebuchet MS",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:none}
+:focus-visible{outline:3px solid #ffd98a;outline-offset:3px}
+#menu,#end{position:fixed;inset:0;overflow:auto;touch-action:auto;display:grid;align-content:center;justify-items:center;gap:12px;text-align:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#menu{background:radial-gradient(ellipse at 50% 45%,#08143ab8,#08143a30 75%)}
+h1{margin:0;font-weight:800;font-size:clamp(38px,10vmin,60px);line-height:.95;color:#fff6e4;text-shadow:0 3px 0 #2a2460,0 8px 26px #0008;text-wrap:balance}
+#menu p,#end p{margin:0;text-shadow:0 1px 4px #001;max-width:36ch}
+.big{min-height:54px;padding:10px 28px;border:0;border-radius:18px 22px 17px 23px;background:#ffb84f;color:#3a1d3d;font-weight:800;font-size:20px;box-shadow:0 5px 0 #b5622a,0 12px 26px #0006}
+.big:active{transform:translateY(4px);box-shadow:0 1px 0 #b5622a}
+.soft{min-height:46px;padding:8px 18px;border:2px solid #a994ec;border-radius:16px 19px 15px 20px;background:#2b2463e6}
+.soft:active{background:#51459e}
+#lv{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}#lv button{display:grid;gap:1px;padding:7px 16px;line-height:1.25}#lv b{font-weight:800}#lv span{font-size:13px;color:#d9ccff}#lv [aria-pressed=true]{background:#6a4fc4;border-color:#ffd98a;box-shadow:0 0 0 2px #ffd98a}
+#net{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+#code{width:148px;min-height:46px;border:2px solid #a994ec;border-radius:16px;background:#120f33e6;padding:8px 14px;text-align:center;text-transform:uppercase;user-select:text;-webkit-user-select:text;font-size:16px}
+#code::placeholder{color:#b9add9;text-transform:none}
+#msg:empty{display:none}
+#hud{position:fixed;inset:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) auto max(12px,env(safe-area-inset-left));display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;pointer-events:none}
+#hud button{pointer-events:auto}
+.ico{width:44px;height:44px;padding:0;border:0;border-radius:15px;background:#130f36c9;display:grid;place-items:center}
+.ico svg{width:22px;height:22px}
+#row{display:flex;gap:8px}
+#tip{justify-self:center;background:#130f36d9;border-radius:15px 18px 14px 19px;padding:7px 16px;text-align:center;font-size:15px;line-height:1.25;text-wrap:balance}
+#tip:empty{display:none}
+#stat{grid-column:3;min-height:44px;display:flex;align-items:center;gap:6px;background:#130f36c9;border-radius:15px;padding:0 13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#stat svg{width:18px;height:18px}
+.pad{--b:clamp(52px,14.5vmin,70px);position:fixed;bottom:max(14px,env(safe-area-inset-bottom));display:grid;gap:9px}
+#L{left:max(14px,env(safe-area-inset-left));grid-template-columns:repeat(2,calc(var(--b)*1.1))}
+#Rt{right:max(14px,env(safe-area-inset-right));grid-template-columns:repeat(3,var(--b));align-items:end;justify-items:center}
+.key{width:100%;height:var(--b);padding:0;border:2px solid #cfc2ff70;border-radius:40%;background:#1a1547a8;display:grid;place-items:center;place-content:center;font-size:13px;line-height:1.1}
+.key svg{width:46%;height:46%;min-width:24px;min-height:24px}
+.key.on,.key:active{background:#6f5fd0;transform:scale(.93)}
+#magic[data-n="0"]{background:#c86f1fc9;border-color:#ffdc98}#magic[data-n="1"]{background:#7656cfc9;border-color:#e6dbff}
+#hand{background:#c2426fc9;border-color:#ffc4d8}#hand.dim{background:#1a1547a8;border-color:#cfc2ff50}
+#ask{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);background:#241d57f2;border:2px solid #ff9ec2;border-radius:22px 26px 21px 27px;padding:14px 18px;text-align:center;width:min(300px,86vw)}
+#ask div{display:flex;gap:10px;justify-content:center;margin-top:10px}
+#ask .big{font-size:17px;min-height:46px;background:#ff8db5;box-shadow:0 4px 0 #a83c69}
+#end{background:#0a1236b0}
+#end h2{margin:0;font-size:clamp(32px,8vmin,50px);line-height:1;font-weight:800;color:#fff6e4}
+[hidden]{display:none!important}
+@media (max-height:430px){#menu{gap:8px}h1{font-size:36px}.big{min-height:44px;font-size:18px;padding:5px 24px}#lead{display:none}}
+</style>
+<canvas id="c" role="img" aria-label="Austin and Saili in the current level"></canvas>
+<main id="menu">
+  <h1>Austin &amp; Saili<br>The Bond Quest</h1>
+  <p id="lead">Guide both of them through each world and bring them home together.</p>
+  <div id="lv" role="group" aria-label="Choose a level"></div>
+  <button class="big" id="solo">Play solo</button>
+  <div id="net"><button class="soft" id="create">Create room (Austin)</button><input id="code" aria-label="Room code" placeholder="Room code" maxlength="8" autocomplete="off" autocapitalize="characters"><button class="soft" id="join">Join (Saili)</button><button class="soft" id="copy" hidden>Copy invitation link</button></div>
+  <p id="msg" role="status"></p>
+</main>
+<div id="play" hidden>
+  <div id="hud"><div id="row"><button class="ico" id="home" aria-label="Leave to menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5M6.5 10v9.5h11V10"/></svg></button><button class="ico" id="snd" aria-label="Sound" aria-pressed="true"></button></div>
+  <div id="tip" role="status"></div><div id="stat"><svg viewBox="0 0 24 24" fill="#ff4d7d" stroke="#fff4dc" stroke-width="2"><path d="M12 21C4 15 2 11 2 7.700A5 5 0 0 1 12 6a5 5 0 0 1 10 1.700C22 11 20 15 12 21z"/></svg><span id="num"></span></div></div>
+  <div class="pad" id="L"><button class="key" data-k="l" aria-label="Left"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.500 4.500v15L5 12z"/></svg></button><button class="key" data-k="r" aria-label="Right"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.500 4.500v15L19 12z"/></svg></button></div>
+  <div class="pad" id="Rt">
+    <button class="key" id="swap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h14l-4-4M20 15H6l4 4"/></svg><span>Swap</span></button><span id="gap" hidden></span>
+    <button class="key" id="hand"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21C4 15 2 11 2 7.700A5 5 0 0 1 12 6a5 5 0 0 1 10 1.700C22 11 20 15 12 21z"/></svg><span id="handT">Hold</span></button><span></span>
+    <button class="key" data-k="run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 7 7-7 7M13 5l7 7-7 7"/></svg><span>Run</span></button>
+    <button class="key" id="magic" data-k="a"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.500 14.600 9l7.900 3-7.900 3L12 22.500 9.400 15 1.500 12l7.900-3z"/></svg><span>Magic</span></button>
+    <button class="key" data-k="j"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M5 11.500 12 4.500l7 7"/></svg><span>Jump</span></button>
+  </div>
+</div>
+<div id="ask" role="dialog" aria-labelledby="who" hidden><span id="who"></span><div><button class="big" id="yes">Accept</button><button class="soft" id="no">Decline</button></div></div>
+<section id="end" hidden><h2 id="endT">Home, together</h2><p id="res"></p><button class="big" id="next">Next level</button><button class="soft" id="again">Play again</button></section>
 
-const rect = (a,b,w,h,c) => { x.fillStyle = c; x.fillRect(a,b,w,h); };
-const dot = (a,b,r,c) => { x.fillStyle = c; x.beginPath(); x.arc(a,b,r,0,7); x.fill(); };
-const word = (t,a,b,c='#fff3dc',f=14) => { x.fillStyle = c; x.font = f+'px system-ui'; x.textAlign = 'center'; x.fillText(t,a,b); };
-function chibi(b, n, t) {
-  const cx = b.x+11, y = b.y, main = n ? '#a783e8' : '#ffa23a', step = Math.abs(b.vx) > .3 ? Math.sin(t/70)*4 : 0;
-  dot(cx, y+18, 22, n ? '#b9a4ff33' : '#ffb34733');
-  rect(cx-7+step/2, y+30, 5, 6, '#2b2038'); rect(cx+2-step/2, y+30, 5, 6, '#2b2038');
-  x.fillStyle = main; x.beginPath(); x.roundRect(cx-9, y+17, 18, 15, 7); x.fill();
-  if (n) dot(cx-b.face*9, y+12, 7, '#2a1b2e');
-  dot(cx, y+9, 12, '#2a1b2e'); dot(cx+b.face, y+11, 10, '#e8b48c');
-  dot(cx-3+b.face*2, y+11, 1.8, '#1b1020'); dot(cx+4+b.face*2, y+11, 1.8, '#1b1020');
-  word(n ? '☾' : '☀', cx, y+29, '#fff3dc', 11); word(NAMES[n], cx, y-10, '#fff3dc', 11);
-}
-function draw(t) {
-  const W = cv.width = innerWidth, H = cv.height = innerHeight, k = Math.min(H/360, W/560);
-  view ||= s.p.map(b => ({...b}));
-  s.p.forEach((b,n) => { const v = view[n], far = Math.abs(b.x-v.x) > 100, q = me && !far ? .4 : 1; Object.assign(v, b, {x:v.x+(b.x-v.x)*q, y:v.y+(b.y-v.y)*q}); });
-  const sky = x.createLinearGradient(0,0,0,H); sky.addColorStop(0,'#1b1640'); sky.addColorStop(1,'#e98aa5');
-  rect(0,0,W,H,sky);
-  cam = Math.max(0, Math.min(1900-W/k, view[me].x - W/k/2));
-  x.save(); x.translate(0, (H-360*k)/2); x.scale(k,k);
-  for (let i=0;i<12;i++) { const m = i*260 - cam*.3; x.fillStyle = '#4b3f7d'; x.beginPath(); x.moveTo(m-180,300); x.lineTo(m,110); x.lineTo(m+180,300); x.fill(); dot(m,120,12,'#f4efff'); }
-  x.translate(-cam, 0);
-  for (let i=60;i<1900;i+=170) if (i<600 || (i>900 && i<1300) || i>1620) { x.fillStyle = '#1f4a4a'; x.beginPath(); x.moveTo(i-22,300); x.lineTo(i,230); x.lineTo(i+22,300); x.fill(); }
-  rect(640,318,240,42,'#5fa8d3');
-  for (const [a,w] of [[0,640],[880,460],[1600,300]]) { rect(a,300,w,60,'#5a3f55'); rect(a,300,w,8,'#f4f7ff'); }
-  rect(1040,240,120,14,'#8a5a44');
-  if (s.moon || s.locked) rect(640,300,240,8,'#cdbcff');
-  if (s.link) rect(1340,300,260,8,'#ff9dbd'); else word('♡ cross together ♡', 1470, 290, '#ffc4d6');
-  rect(380,0,18, s.gate ? 40 : 300, '#8a5a44');
-  for (const p of [300,470]) rect(p-22,296,44,5,'#ffd166');
-  if (s.rock) { rect(540,170,34,130,'#777089'); word('☀ cracked', 557, 160); }
-  word('☾', 610, 290, '#d8ccff', 26); word(s.locked ? '☀ lit' : '☀', 920, 290, '#ffb347', 24);
-  word('Stand on a plate for each other', 260, 120); word('Saili holds ☾ magic, Austin lights ☀', 740, 140); word('🏕 Camp', 1830, 270, '#fff3dc', 22);
-  for (const h of s.hearts) if (!h.got) word('♥', h.x, h.y+6+Math.sin(t/300+h.x)*3, '#ff5c93', 20);
-  view.forEach((b,n) => chibi(b,n,t));
-  if (s.link) { const [a,b] = view, m = (a.x+b.x)/2+11, y = (a.y+b.y)/2+24;
-    x.strokeStyle = '#e8b48c'; x.lineWidth = 4; x.beginPath(); x.moveTo(a.x+11,a.y+22); x.quadraticCurveTo(m,y+6,b.x+11,b.y+22); x.stroke();
-    word('♥', m, a.y-18-Math.sin(t/200)*4, '#ff5c93', 18); }
-  x.restore();
-}
-function hud() {
-  const got = s.hearts.filter(h => h.got).length;
-  if (s.done) { try { localStorage.bq = JSON.stringify({done:true, hearts:Math.max(got, JSON.parse(localStorage.bq||'{}').hearts||0)}); } catch {} }
-  $('top').textContent = !$('play').hidden ? (s.done ? `You made it together! ${got}/6 hearts in ${Math.round(s.time/60)}s` : `♥ ${got}/6   ${ping} ms` + (s.link ? `   ${NAMES[s.link.leader]} leads` : '')) : '';
-  $('hand').textContent = s.link ? 'Release' : 'Hold hand';
-  $('ask').hidden = $('play').hidden || !s.req || s.req.from === me;
-  if (s.req) $('who').textContent = NAMES[s.req.from] + ' wants to hold your hand.';
-}
-let last = 0, acc = 0;
-requestAnimationFrame(function loop(t) {
-  acc += Math.min(100, t-last); last = t;
-  while (acc >= 1000/60) { if (me === 0 && conn?.open) G.step(s, [mine, theirs]); acc -= 1000/60; }
-  draw(t); hud(); requestAnimationFrame(loop);
-});
-</script></body></html>
+<script src="peerjs.min.js"></script><script>window.Peer || document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>')</script><script src="game.js"></script><script src="art.js"></script><script src="ui.js"></script></body></html>
