@@ -1,72 +1,94 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#071027"><title>Austin &amp; Saili: The Bond Quest</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&display=swap"></head><body>
-<style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-:root{color-scheme:dark}
-html,body{height:100%;margin:0;overflow:hidden;background:#071027}
-body{color:#f4efff;font:600 16px/1.4 "Grandstander","Trebuchet MS",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
-#c{position:fixed;inset:0;width:100%;height:100%;display:block}
-button,input{font:inherit;color:inherit}
-button{cursor:pointer;touch-action:none}
-:focus-visible{outline:3px solid #ffd98a;outline-offset:3px}
-#menu,#end{position:fixed;inset:0;overflow:auto;touch-action:auto;display:grid;align-content:center;justify-items:center;gap:12px;text-align:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-#menu{background:radial-gradient(ellipse at 50% 45%,#08143ab8,#08143a30 75%)}
-h1{margin:0;font-weight:800;font-size:clamp(38px,10vmin,60px);line-height:.95;color:#fff6e4;text-shadow:0 3px 0 #2a2460,0 8px 26px #0008;text-wrap:balance}
-#menu p,#end p{margin:0;text-shadow:0 1px 4px #001;max-width:36ch}
-.big{min-height:54px;padding:10px 28px;border:0;border-radius:18px 22px 17px 23px;background:#ffb84f;color:#3a1d3d;font-weight:800;font-size:20px;box-shadow:0 5px 0 #b5622a,0 12px 26px #0006}
-.big:active{transform:translateY(4px);box-shadow:0 1px 0 #b5622a}
-.soft{min-height:46px;padding:8px 18px;border:2px solid #a994ec;border-radius:16px 19px 15px 20px;background:#2b2463e6}
-.soft:active{background:#51459e}
-#lv{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}#lv button{display:grid;gap:1px;padding:7px 16px;line-height:1.25}#lv b{font-weight:800}#lv span{font-size:13px;color:#d9ccff}#lv [aria-pressed=true]{background:#6a4fc4;border-color:#ffd98a;box-shadow:0 0 0 2px #ffd98a}
-#net{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
-#code{width:148px;min-height:46px;border:2px solid #a994ec;border-radius:16px;background:#120f33e6;padding:8px 14px;text-align:center;text-transform:uppercase;user-select:text;-webkit-user-select:text;font-size:16px}
-#code::placeholder{color:#b9add9;text-transform:none}
-#msg:empty{display:none}
-#hud{position:fixed;inset:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) auto max(12px,env(safe-area-inset-left));display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;pointer-events:none}
-#hud button{pointer-events:auto}
-.ico{width:44px;height:44px;padding:0;border:0;border-radius:15px;background:#130f36c9;display:grid;place-items:center}
-.ico svg{width:22px;height:22px}
-#row{display:flex;gap:8px}
-#tip{justify-self:center;background:#130f36d9;border-radius:15px 18px 14px 19px;padding:7px 16px;text-align:center;font-size:15px;line-height:1.25;text-wrap:balance}
-#tip:empty{display:none}
-#stat{grid-column:3;min-height:44px;display:flex;align-items:center;gap:6px;background:#130f36c9;border-radius:15px;padding:0 13px;font-variant-numeric:tabular-nums;white-space:nowrap}
-#stat svg{width:18px;height:18px}
-.pad{--b:clamp(52px,14.5vmin,70px);position:fixed;bottom:max(14px,env(safe-area-inset-bottom));display:grid;gap:9px}
-#L{left:max(14px,env(safe-area-inset-left));grid-template-columns:repeat(2,calc(var(--b)*1.1))}
-#Rt{right:max(14px,env(safe-area-inset-right));grid-template-columns:repeat(3,var(--b));align-items:end;justify-items:center}
-.key{width:100%;height:var(--b);padding:0;border:2px solid #cfc2ff70;border-radius:40%;background:#1a1547a8;display:grid;place-items:center;place-content:center;font-size:13px;line-height:1.1}
-.key svg{width:46%;height:46%;min-width:24px;min-height:24px}
-.key.on,.key:active{background:#6f5fd0;transform:scale(.93)}
-#magic[data-n="0"]{background:#c86f1fc9;border-color:#ffdc98}#magic[data-n="1"]{background:#7656cfc9;border-color:#e6dbff}
-#hand{background:#c2426fc9;border-color:#ffc4d8}#hand.dim{background:#1a1547a8;border-color:#cfc2ff50}
-#ask{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);background:#241d57f2;border:2px solid #ff9ec2;border-radius:22px 26px 21px 27px;padding:14px 18px;text-align:center;width:min(300px,86vw)}
-#ask div{display:flex;gap:10px;justify-content:center;margin-top:10px}
-#ask .big{font-size:17px;min-height:46px;background:#ff8db5;box-shadow:0 4px 0 #a83c69}
-#end{background:#0a1236b0}
-#end h2{margin:0;font-size:clamp(32px,8vmin,50px);line-height:1;font-weight:800;color:#fff6e4}
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#c9a4d6"><title>Austin &amp; Saili: The Bond Quest</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bond Quest"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap"><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
 [hidden]{display:none!important}
-@media (max-height:430px){#menu{gap:8px}h1{font-size:36px}.big{min-height:44px;font-size:18px;padding:5px 24px}#lead{display:none}}
-</style>
-<canvas id="c" role="img" aria-label="Austin and Saili in the current level"></canvas>
-<main id="menu">
-  <h1>Austin &amp; Saili<br>The Bond Quest</h1>
-  <p id="lead">Guide both of them through each world and bring them home together.</p>
-  <div id="lv" role="group" aria-label="Choose a level"></div>
-  <button class="big" id="solo">Play solo</button>
-  <div id="net"><button class="soft" id="create">Create room (Austin)</button><input id="code" aria-label="Room code" placeholder="Room code" maxlength="8" autocomplete="off" autocapitalize="characters"><button class="soft" id="join">Join (Saili)</button><button class="soft" id="copy" hidden>Copy invitation link</button></div>
-  <p id="msg" role="status"></p>
-</main>
-<div id="play" hidden>
-  <div id="hud"><div id="row"><button class="ico" id="home" aria-label="Leave to menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5M6.5 10v9.5h11V10"/></svg></button><button class="ico" id="snd" aria-label="Sound" aria-pressed="true"></button></div>
-  <div id="tip" role="status"></div><div id="stat"><svg viewBox="0 0 24 24" fill="#ff4d7d" stroke="#fff4dc" stroke-width="2"><path d="M12 21C4 15 2 11 2 7.700A5 5 0 0 1 12 6a5 5 0 0 1 10 1.700C22 11 20 15 12 21z"/></svg><span id="num"></span></div></div>
-  <div class="pad" id="L"><button class="key" data-k="l" aria-label="Left"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.500 4.500v15L5 12z"/></svg></button><button class="key" data-k="r" aria-label="Right"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.500 4.500v15L19 12z"/></svg></button></div>
-  <div class="pad" id="Rt">
-    <button class="key" id="swap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h14l-4-4M20 15H6l4 4"/></svg><span>Swap</span></button><span id="gap" hidden></span>
-    <button class="key" id="hand"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21C4 15 2 11 2 7.700A5 5 0 0 1 12 6a5 5 0 0 1 10 1.700C22 11 20 15 12 21z"/></svg><span id="handT">Hold</span></button><span></span>
-    <button class="key" data-k="run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 7 7-7 7M13 5l7 7-7 7"/></svg><span>Run</span></button>
-    <button class="key" id="magic" data-k="a"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.500 14.600 9l7.900 3-7.900 3L12 22.500 9.400 15 1.500 12l7.900-3z"/></svg><span>Magic</span></button>
-    <button class="key" data-k="j"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M5 11.500 12 4.500l7 7"/></svg><span>Jump</span></button>
-  </div>
+:root{color-scheme:dark;--plum:#2a1a4ae0;--cream:#fff4e6;--gold:#ffc05e;--lav:#cbb4ff;--rose:#ff86ad;--l:max(14px,env(safe-area-inset-left,0px));--r:max(14px,env(safe-area-inset-right,0px));--t:max(12px,env(safe-area-inset-top,0px));--b:max(14px,env(safe-area-inset-bottom,0px))}
+html,body{height:100%;margin:0;overflow:hidden;background:#c9a4d6}
+body{color:var(--cream);font:500 16px/1.4 "Baloo 2","Trebuchet MS",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h1,h2,h3,p{margin:0}h2{font-weight:700;font-size:22px;line-height:1.15}h3{font-size:17px;font-weight:700}
+svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;display:block}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center}
+.big,.soft{min-height:48px;padding:8px 22px;border-radius:26px;font-weight:700;font-size:17px;line-height:1.15}
+.big{background:var(--gold);color:#3b1c46;box-shadow:inset 0 -4px 0 #e78f3f,0 6px 18px #2a124a55}.big:active,.soft:active,.act:active,.act.on{transform:scale(.95)}
+.soft{background:#fff3;box-shadow:inset 0 0 0 2px #fff6}
+.card,.sheet{background:var(--plum);border-radius:22px;box-shadow:0 10px 34px #1a083a66}
+#title,#fin{position:fixed;inset:0;display:grid;justify-items:center;align-content:center;gap:12px;text-align:center;padding:var(--t) var(--r) var(--b) var(--l);overflow:auto;touch-action:auto;transition:opacity .7s}
+#title{align-content:end;background:linear-gradient(#0000 30%,#3a1f66c4)}
+#title.gone{opacity:0;pointer-events:none}
+h1{font-weight:800;font-size:clamp(44px,13vmin,92px);line-height:.86;letter-spacing:-.02em;text-shadow:0 4px 0 #6d3f93,0 14px 40px #3a1a6099;margin-bottom:2px}
+h1 small{display:block;font-size:.36em;font-weight:700;letter-spacing:0;color:#ffe2ad;line-height:1.3;text-shadow:0 2px 8px #3a1a60}
+.tag{font-size:18px;text-shadow:0 1px 8px #3a1a60}
+#picks{display:flex;gap:12px}#picks button{display:flex;align-items:center;gap:10px;padding:8px 20px 8px 8px;border-radius:40px;background:#2a1a4aa8;text-align:left;line-height:1.1;box-shadow:inset 0 0 0 2px #fff3}
+#picks button[aria-pressed=true]{background:#fff4e6;color:#3b1c46;box-shadow:0 6px 20px #2a124a66}#picks b{display:block;font-size:18px}#picks span span{font-size:13px}
+.av{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--k)}.av svg{width:34px;height:34px;stroke:#3b1c46;fill:#fff4e6}
+form{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}input[type=text],input:not([type]){min-height:48px;padding:6px 16px;border:0;border-radius:24px;background:#fff4e6;color:#3b1c46;font-weight:600;width:11em;user-select:text;-webkit-user-select:text}
+#codeT,#codeP{text-transform:uppercase;letter-spacing:.1em}#msgT:empty{display:none}#msgT{max-width:44ch;text-shadow:0 1px 6px #3a1a60}
+#hud>*{position:fixed}
+#me{left:var(--l);top:var(--t);display:flex;gap:9px;align-items:center;text-align:left;line-height:1.1;text-shadow:0 1px 5px #3a1a60;padding-right:8px}#me .av{box-shadow:0 0 0 3px #fff4e6}
+#bond{display:block;width:104px;height:8px;border-radius:5px;background:#2a1a4a88;margin:3px 0 1px;overflow:hidden}#bond i{display:block;height:100%;width:0;border-radius:5px;background:var(--rose);transition:width .5s}#bondT{font-size:13px;font-weight:600}
+#stat{left:var(--l);top:calc(var(--t) + 58px);font-size:14px;font-weight:600;text-shadow:0 1px 5px #3a1a60;display:grid;gap:1px}#stat span:empty{display:none}
+#top{right:var(--r);top:var(--t);display:flex;gap:8px}.ic{width:46px;height:46px;border-radius:50%;background:#2a1a4a9c;display:grid;place-items:center}.ic.live{background:var(--gold);color:#3b1c46}
+#tip{left:50%;top:var(--t);transform:translateX(-50%);width:max-content;max-width:min(40vw,460px);text-align:center;font-weight:600;font-size:16px;line-height:1.25;padding:7px 16px;border-radius:20px;background:#2a1a4a9c}#tip:empty{display:none}
+#ask,#gate{left:50%;transform:translateX(-50%);padding:14px 18px;text-align:center;display:grid;gap:8px;justify-items:center;width:max-content;max-width:min(430px,calc(100vw - 32px))}#ask{top:calc(var(--t) + 62px);z-index:3}#gate{bottom:var(--b)}#gate p{font-size:15px;line-height:1.25}#gate .big,#gate .soft{min-height:44px;font-size:16px}
+#pad{right:var(--r);bottom:var(--b);width:190px;height:150px;pointer-events:none}
+.act{position:absolute;border-radius:50%;display:grid;place-items:center;pointer-events:auto;touch-action:none;background:#fff4e6d9;color:#4a2a6e;box-shadow:0 5px 16px #2a124a55;transition:transform .08s}
+#jump{width:86px;height:86px;right:0;bottom:0}#jump svg{width:40px;height:40px}#magic{width:66px;height:66px;right:96px;bottom:4px}#magic svg{width:34px;height:34px}#magic[data-n="0"]{background:#ffc05ee6}#magic[data-n="1"]{background:#cbb4ffe6}#wings{position:absolute;right:0;bottom:92px;width:86px;justify-content:center;display:flex;gap:6px}#wings i{width:11px;height:11px;border-radius:50%;background:#fff4e655;box-shadow:0 0 0 2px #4a2a6e66}#wings i.on{background:var(--gold)}
+#mapc{width:100%;max-width:420px;border-radius:18px;display:block;justify-self:center;touch-action:pan-y}
+#swap{width:54px;height:54px;right:16px;bottom:114px}
+#ctx{right:calc(var(--r) + 100px);bottom:calc(var(--b) + 82px);display:grid;justify-items:end;gap:7px;pointer-events:none}#ctx button{pointer-events:auto;min-height:44px;padding:6px 16px 6px 12px;border-radius:24px;background:var(--plum);font-weight:700;display:flex;gap:8px;align-items:center;line-height:1}#ctx button svg{width:22px;height:22px}#ctx .hot{background:var(--rose);color:#3b0f2b}
+#stick{position:fixed;left:calc(var(--l) + 22px);bottom:calc(var(--b) + 18px);width:118px;height:118px;border-radius:50%;background:#fff2;box-shadow:inset 0 0 0 3px #fff5;pointer-events:none;opacity:.55}#stick i{position:absolute;inset:32px;border-radius:50%;background:#fff4e6cc}#stick.on{opacity:1}#stick.run{box-shadow:inset 0 0 0 4px var(--gold)}
+#tags>*{position:fixed;left:0;top:0;pointer-events:none;font-weight:700;text-shadow:0 1px 5px #3a1a60;white-space:nowrap}#tags .far{background:#2a1a4ab8;border-radius:16px;padding:2px 10px;font-size:13px!important;text-shadow:none}#tags .em{font-size:34px;text-shadow:none;filter:drop-shadow(0 3px 5px #3a1a6066)}
+#wheel{position:fixed;inset:0;background:#2a1a4a88;z-index:4;display:grid;align-content:center;justify-items:center;gap:18px;padding:20px 16px 40px}.wg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:36px 6px;justify-items:center;width:min(100%,480px)}@media(max-width:430px){.wg{gap:52px 4px}.wg button span{white-space:normal!important;width:82px;line-height:1.15;text-align:center}}.wg button{position:relative;width:62px;height:62px;border-radius:50%;background:#fff4e6;color:#3b1c46;font-size:28px;line-height:1;display:grid;place-items:center}.wg button span{position:absolute;top:calc(100% + 3px);font-size:14px;font-weight:700;color:var(--cream);text-shadow:0 1px 5px #2a1a4a;white-space:nowrap}.wt{display:flex;gap:4px;background:#2a1a4ac0;border-radius:26px;padding:4px}.wt button{min-height:44px;padding:4px 20px;border-radius:22px;font-weight:700}.wt [aria-pressed=true]{background:var(--gold);color:#3b1c46}
+#stat #net{display:flex;align-items:center;gap:6px}#net:not(:empty)::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c)}
+.shooting #hud>*:not(#ask),.shooting #stick,.shooting #veil{display:none!important}#shoot{position:fixed;left:var(--l);right:var(--r);bottom:var(--b);display:grid;gap:12px;justify-items:center;z-index:2;pointer-events:none}#shoot>*,#shoot .row>*{pointer-events:auto}#shoot>.row{pointer-events:none}#shootX{position:fixed;right:var(--r);top:var(--t)}#poses{display:flex;gap:8px;overflow-x:auto;max-width:100%;padding:2px;touch-action:pan-x;scrollbar-width:none}#poses .soft{flex:none;min-height:44px;font-size:15px;padding:4px 16px;background:#2a1a4ab0;box-shadow:none}#cap{min-height:44px;font-size:15px;background:#2a1a4ab0;box-shadow:none;opacity:.6}#cap[aria-pressed=true]{opacity:1;box-shadow:inset 0 0 0 2px var(--gold)}#snap{width:72px;height:72px;border-radius:50%;background:#fff4e6;color:#4a2a6e;display:grid;place-items:center;box-shadow:0 0 0 5px #fff6,0 5px 16px #2a124a66}#snap svg{width:34px;height:34px}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6}#flash.go{animation:fl .5s ease-out}@keyframes fl{0%{opacity:.85}to{opacity:0}}
+#photo{position:fixed;inset:0;z-index:7;background:#2a1a4aeb;display:grid;grid-template-rows:minmax(0,1fr) auto auto;gap:10px;justify-items:center;text-align:center;padding:var(--t) var(--r) var(--b) var(--l);touch-action:auto}.pic{max-width:100%;max-height:100%;object-fit:contain;border-radius:12px;-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto;pointer-events:auto}#photo p{font-size:15px}
+.album{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}.album button{aspect-ratio:1;border-radius:12px;overflow:hidden;background:#ead7f3}.album img{width:100%;height:100%;object-fit:cover;display:block}.album small{grid-column:1/-1}
+#pg summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}#pg summary::before{content:"＋";margin-right:8px}#pg details[open] summary::before{content:"－"}.dg{display:flex;justify-content:space-between;gap:14px;padding:4px 0;font-size:15px}.dg b{text-align:right;font-weight:600}
+#panel{position:fixed;inset:0;display:grid;place-items:center;background:#2a1a4a55;padding:var(--t) var(--r) var(--b) var(--l);z-index:5;touch-action:auto}
+.sheet{position:relative;width:min(720px,100%);height:min(540px,100%);background:#fff6ea;color:#3b1c46;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+#tabs{display:flex;gap:2px;overflow-x:auto;margin-right:0;padding:8px 0 0 10px;border-right:54px solid #ecd9ee;background:#ecd9ee;touch-action:pan-x}#tabs button{flex:none;min-height:44px;padding:4px 14px;border-radius:14px 14px 0 0;font-weight:700}#tabs [aria-current]{background:#fff6ea}
+#shut{position:absolute;right:6px;top:5px;width:44px;height:44px;background:none;color:#3b1c46}
+#pg{overflow:auto;padding:16px 20px 22px;touch-action:pan-y;display:grid;gap:14px;align-content:start;user-select:text;-webkit-user-select:text}#pg .soft{background:#ead7f3;box-shadow:none}#pg .row{justify-content:flex-start}#pg input:not([type]){background:#ead7f3}#pg small{font-size:14px;line-height:1.35;color:#6b4a78;display:block}
+#pg .code{font-size:34px;font-weight:800;letter-spacing:.1em;line-height:1}
+.wld{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-bottom:2px solid #ecd9ee}.wld i{width:46px;height:46px;border-radius:50%;background:var(--k);box-shadow:inset 0 0 0 5px #cdb7d6}.wld b{line-height:1.1;display:block}.wld .big{min-height:44px;font-size:15px;padding:6px 16px}
+.sw{display:flex;gap:8px;flex-wrap:wrap}.sw button{width:44px;height:44px;border-radius:50%;background:var(--k)}.sw [aria-pressed=true]{box-shadow:0 0 0 3px #fff6ea,0 0 0 6px #3b1c46}
+.set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,190px);gap:10px;align-items:center;min-height:44px}.set input[type=range]{width:100%;accent-color:#a06ad0}.set select{min-height:44px;border-radius:14px;border:0;background:#ead7f3;padding:4px 10px;width:100%}.set input[type=checkbox]{width:26px;height:26px;accent-color:#a06ad0;justify-self:start}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}.cols>div{display:grid;gap:10px;align-content:start}.chips button{min-height:44px;padding:2px 14px;border-radius:20px;background:#ead7f3;font-weight:600}
+#fin{align-content:start;padding-top:calc(var(--t) + 20px);background:linear-gradient(#170a3acc,#0000 70%);pointer-events:none}#fin h2{font-size:clamp(28px,8vmin,46px);font-weight:800}#fin p{max-width:42ch}#fin button{pointer-events:auto}
+#fade{position:fixed;inset:0;background:#f3d9e8;color:#5a3276;display:grid;place-content:center;text-align:center;opacity:1;transition:opacity .55s;z-index:8}#fade b{font-size:clamp(28px,8vmin,46px);font-weight:800;line-height:1}#fade svg{width:92px;height:46px;stroke-width:3.4;margin:0 auto 6px}#fade path:first-child{stroke:#a886ec}#fade path:last-child{stroke:#f3a53f;}#fade path{stroke-dasharray:70;animation:dr 1.6s ease-in-out infinite alternate}@keyframes dr{from{stroke-dashoffset:70}to{stroke-dashoffset:0}}#fade small{margin-top:16px;font-size:15px;opacity:.8;max-width:34ch;justify-self:center}#fade.off{opacity:0;pointer-events:none}
+#old{position:fixed;inset:0;z-index:7;background:#0b1233}#old iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#oldWait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:6px;background:#1c1650;z-index:1;padding:20px}#oldWait b{font-size:26px}#oldBack{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--b);z-index:2}
+#veil{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,#0000 62%,#3a1a6047)}
+@media(orientation:portrait){#tip{top:calc(var(--t) + 104px);max-width:calc(100vw - 32px)}#ask{top:calc(var(--t) + 160px)}#gate{bottom:calc(var(--b) + 260px)}#bond{width:74px}#top{gap:6px}.ic{width:44px;height:44px}}
+@media(max-height:430px) and (orientation:landscape){#title{gap:7px}.tag{display:none}#ask{top:var(--t)}#gate{padding:10px 16px;gap:5px;max-width:min(400px,46vw)}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation:none!important}#fade path{stroke-dasharray:none}}
+</style></head><body>
+<canvas id="c" aria-label="3D game view"></canvas><div id="veil"></div>
+<div id="stick" aria-hidden="true"><i></i></div>
+<section id="title">
+  <h1><small>Austin &amp; Saili</small>The Bond Quest</h1><p class="tag">Two hearts. One adventure.</p>
+  <div id="picks" role="group" aria-label="Who is playing on this phone?"></div>
+  <div class="row"><button class="big" id="enter">Enter the Sanctuary</button><button class="soft" id="haveCode">I have a room code</button></div>
+  <form id="joinT" hidden><input id="codeT" aria-label="Room code" placeholder="Room code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="big">Join</button></form>
+  <p id="msgT" role="status"></p>
+</section>
+<div id="hud" hidden>
+  <button id="me" aria-label="Open the menu"><span id="face"></span><span><b id="myName"></b><span id="bond"><i></i></span><span id="bondT"></span></span></button>
+  <div id="stat"><span id="hearts"></span><span id="net"></span></div>
+  <div id="top"><button class="ic" data-open="together" aria-label="Play together"></button><button class="ic" data-open="map" aria-label="World map"></button><button class="ic" id="emo" aria-label="Emotes"></button><button class="ic" data-open="settings" aria-label="Menu and settings"></button></div>
+  <p id="tip" role="status"></p>
+  <div id="ask" class="card" hidden><p id="who"></p><div class="row"><button class="big" id="yes">Accept</button><button class="soft" id="no">Not now</button></div></div>
+  <div id="gate" class="card" hidden><h2 id="gName"></h2><p id="gLine"></p><div class="row" id="gBtns"></div></div>
+  <div id="ctx"></div>
+  <div id="pad"><button class="act" id="swap" aria-label="Swap character"></button><button class="act" id="magic" aria-label="Use magic"></button><button class="act" id="jump" aria-label="Jump, hold to glide"></button><span id="wings" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+  <div id="tags"></div>
 </div>
-<div id="ask" role="dialog" aria-labelledby="who" hidden><span id="who"></span><div><button class="big" id="yes">Accept</button><button class="soft" id="no">Decline</button></div></div>
-<section id="end" hidden><h2 id="endT">Home, together</h2><p id="res"></p><button class="big" id="next">Next level</button><button class="soft" id="again">Play again</button></section>
-<script src="peerjs.min.js"></script><script>window.Peer || document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>')</script><script src="relay.js?v=5"></script><script src="game.js?v=5"></script><script src="art.js?v=5"></script><script src="ui.js?v=5"></script></body></html>
+<div id="wheel" hidden></div>
+<section id="panel" hidden><div class="sheet"><nav id="tabs"></nav><button id="shut" class="ic" aria-label="Close"></button><div id="pg"></div></div></section>
+<section id="fin" hidden><h2 id="finT"></h2><p id="finP"></p><div class="row"><button class="big" id="finHome">Back to the Sanctuary</button><button class="soft" id="finStay">Stay a while</button></div></section>
+<div id="shoot" hidden><button class="ic" id="shootX" aria-label="Leave the camera"></button><div id="poses"></div><div class="row"><button class="soft" id="cap" aria-pressed="true">Names and date</button><button id="snap" aria-label="Take the picture"></button></div></div><div id="flash"></div><section id="photo" hidden></section>
+<div id="fade" aria-live="polite"><svg viewBox="0 0 60 30" aria-hidden="true"><path d="M30 26C4 12 14-2 30 9"/><path d="M30 26C56 12 46-2 30 9"/></svg><b></b><span></span><small></small></div>
+<div id="old" hidden><div id="oldWait"><b></b><p></p></div><button class="soft" id="oldBack">Back to the Sanctuary</button></div>
+<script src="peerjs.min.js"></script><script>window.BQ_V=5</script><script src="three.min.js"></script><script src="relay.js?v=5"></script><script src="sim.js?v=5"></script><script src="scene.js?v=5"></script><script src="save.js?v=5"></script><script src="album.js?v=5"></script><script src="sound.js?v=5"></script><script src="app.js?v=5"></script></body></html>

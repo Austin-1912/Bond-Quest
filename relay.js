@@ -2,7 +2,7 @@
 // Speaks a tiny part of MQTT over secure WebSockets to free public brokers. Everything is encrypted
 // with a key made from the room code, so the broker only ever sees scrambled bytes.
 const Relay = (() => {
-const BROKERS = () => window.BQ_RELAY || ['wss://broker.emqx.io:8084/mqtt', ['wss://public.cloud.shiftr.io:443/mqtt','public']]; // [address, public login]; first one preferred
+const BROKERS = () => window.BQ_RELAY || ['wss://broker.emqx.io:8084/mqtt', ['wss://public.cloud.shiftr.io:443/mqtt','public'], 'wss://broker.hivemq.com:8884/mqtt']; // [address, public login]; first one preferred
 const PER_SECOND = 9; // EMQX drops everything past 10 messages a second
 const enc = new TextEncoder(), dec = new TextDecoder(), rnd = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2,'0')).join('');
 async function secrets(code) {
@@ -39,20 +39,21 @@ function line(where, listen, onReady, onBytes) {
 function join(code, role, {onReady = () => {}, onLink}) {
   const host = role === 'host', links = new Map(), sid = rnd(8); let lines = [], over = false, sec, knock, won = null;
   function link(ln, id) {
-    const f = {open:[], data:[], close:[]}; let n = 0, seen = 0, queue = [], fresh = {}, last = 0, hurry = false;
+    const f = {open:[], data:[], close:[]}; const got = new Set(); let n = 0, seen = 0, queue = [], fresh = {}, last = 0, hurry = false;
     // everything waiting goes out as one bundle; only the newest state or button refresh is worth sending
     const pump = setInterval(() => flush(), 25);
     function flush() { const extra = Object.values(fresh), gap = Date.now()-last; if (!queue.length && (!extra.length || gap < (hurry ? 60 : 145)) || !ln.up) return; if (ln.spare() < (queue.length ? 1 : 2)) return; last = Date.now(); hurry = false; const d = [...queue, ...extra]; queue = []; fresh = {}; post(ln, {a:'d', s:id, n:++n, d}); }
-    const l = {relay:true, open:true, last:Date.now(), on(e, fn) { f[e]?.push(fn); return l; }, emit(e, d) { f[e].slice().forEach(q => q(d)); },
+    const l = {relay:true, open:true, via:ln.rank, last:Date.now(), on(e, fn) { f[e]?.push(fn); return l; }, emit(e, d) { f[e].slice().forEach(q => q(d)); },
       send(d, now) { if (!l.open) return; if (d.t === 'state' || d.t === 'in' && !now) { fresh[d.t] = d; if (now) hurry = true; } else { if (d.t === 'in') delete fresh.in; if (queue.length < 40) queue.push(d); } if (now || queue.length) flush(); },
-      take(m) { l.last = Date.now(); if (m.n > seen && Array.isArray(m.d)) { seen = m.n; m.d.forEach(d => l.open && l.emit('data', d)); } },
+      take(m) { l.last = Date.now(); if (!Array.isArray(m.d) || m.d.length > 60 || !Number.isFinite(m.n) || got.has(m.n) || m.n < seen-50) return; got.add(m.n); if (got.size > 120) got.delete(got.values().next().value);
+        const late = m.n < seen; seen = Math.max(seen, m.n); m.d.forEach(d => { if (!l.open || late && d.t === 'state') return; if (late) d.late = true; l.emit('data', d); }); }, // a late press still counts, a late state does not
       close(quiet) { if (!l.open) return; if (!quiet) { if (queue.length) post(ln, {a:'d', s:id, n:++n, d:queue}); post(ln, {a:'bye', s:id}); } clearInterval(pump); l.open = false; links.delete(id); l.emit('close'); }};
     links.set(id, l); return l;
   }
   function wire(url, rank) {
     let inQ = Promise.resolve(), outQ = Promise.resolve();
     const ln = line(url, sec.topic+(host ? '/h' : '/g'), onReady, bytes => { inQ = inQ.then(async () => { try { got(ln, JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:bytes.slice(0,12)}, sec.key, bytes.slice(12))))); } catch {} }); });
-    ln.rank = rank; ln.post = m => { ln.took(); outQ = outQ.then(async () => { try { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, sec.key, enc.encode(JSON.stringify(m, (k, v) => typeof v === 'number' && v%1 ? Math.round(v*1000)/1000 : v)))), out = new Uint8Array(12+c.length); out.set(iv); out.set(c, 12); ln.send(sec.topic+(host ? '/g' : '/h'), out); } catch {} }); };
+    ln.rank = rank; ln.post = m => { ln.took(); const text = JSON.stringify(m, (k, v) => typeof v === 'number' && v%1 ? Math.round(v*1000)/1000 : v); outQ = outQ.then(async () => { try { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, sec.key, enc.encode(text))), out = new Uint8Array(12+c.length); out.set(iv); out.set(c, 12); ln.send(sec.topic+(host ? '/g' : '/h'), out); } catch {} }); };
     return ln;
   }
   const post = (ln, m) => ln.post(m);
@@ -67,7 +68,7 @@ function join(code, role, {onReady = () => {}, onLink}) {
   const watch = setInterval(() => links.forEach(l => { if (Date.now()-l.last > 9000) l.close(true); }), 1000);
   if (!crypto.subtle) return {end() { clearInterval(watch); }};
   secrets(code).then(q => { if (over) return; sec = q; lines = BROKERS().map(wire); if (!host) knock = setInterval(() => lines.forEach(l => l.up && post(l, {a:'hi', s:sid})), 900); });
-  return {end() { if (over) return; [...links.values()].forEach(l => l.close()); over = true; clearInterval(knock); clearInterval(watch); document.removeEventListener('visibilitychange', wake); const all = lines; setTimeout(() => all.forEach(l => l.end()), 250); }};
+  return {get up() { return lines.filter(l => l.up).length; }, end() { if (over) return; [...links.values()].forEach(l => l.close()); over = true; clearInterval(knock); clearInterval(watch); document.removeEventListener('visibilitychange', wake); const all = lines; setTimeout(() => all.forEach(l => l.end()), 250); }};
 }
 return {join, id:rnd};
 })();

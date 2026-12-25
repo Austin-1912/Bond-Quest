@@ -48,7 +48,22 @@ const WEDDING = {
   ghosts: [[3800,100],[4230,70],[4640,80]], ball: 4, suns: 4840, monkey: 4920, moons: 5000, mandap: 5340, shrooms: [[2852,400]],
   hearts: [[150,365],[290,290],[665,290],[840,205],[1010,362],[1263,355],[1383,292],[1503,292],[1695,335],[2030,345],[2415,235],[2570,362],[2852,215],[3130,225],[3800,345],[4010,325],[4230,345],[4405,325],[4640,345],[5040,350],[5200,362],[5480,355]],
 };
-const LEVELS = [FOREST, HIMACHAL, GOA, WEDDING];
+const MUMBAI = {
+  name:'Mumbai meri jaan', end:5900,
+  islands: [R(0,400,640,500), R(640,290,70,610), R(710,400,600,500), R(2600,400,400,500), R(3640,400,2260,500)],
+  planks: [R(210,330,100,10,one), R(990,330,100,10,one), R(4720,330,90,10,one)],
+  spawns: [[60,400],[720,400],[1340,400],[1870,400],[2620,400],[3660,400],[4470,400],[5090,400]],
+  trolley: {x0:330, x1:570, y:346, w:70}, signal: 1230, train: [1310,2600], rack: R(1560,296,190,10,one), bell: 1715, crowd: R(1770,250,80,150),
+  jolt: [1890,2480], poles: [1985,2115,2245,2375],
+  road: [3000,3640], taxi: {w:104, gap:250, n:4, v:1.2, from:2880}, spray: [3960,4440],
+  box: 4640, joint: 5060, last: 5460, wall: 5620, shrooms: [[4900,400]],
+  hearts: [[130,365],[260,290],[675,245],[880,345],[1040,290],[1470,345],[1640,262],[2050,345],[2310,345],[2780,350],[3170,345],[3330,320],[3500,345],[3800,362],[4200,345],[4765,290],[4900,215],[5250,345],[5400,362]],
+};
+const LEVELS = [FOREST, HIMACHAL, GOA, WEDDING, MUMBAI];
+const taxiX = (t, i) => MUMBAI.taxi.from + (t*MUMBAI.taxi.v + i*MUMBAI.taxi.gap) % (MUMBAI.taxi.gap*MUMBAI.taxi.n);
+const joltAt = t => t%210, waveAt = t => t%180;                      // jolt: warning from 115, push 145-195. wave: crash from 100
+const dry = (s, b) => s.umb > 0 && Math.abs(b.x-s.p[1].x) < 85;        // under Saili's umbrella
+const byPole = b => MUMBAI.poles.some(x => Math.abs(b.x+b.w/2-x) < 14+b.w/2);
 // four columns, a low and a high tile in each: only one of the pair is real
 const tiles = WEDDING.real.flatMap((up, i) => [0,1].map(k => R(1230+i*120, k ? 340 : 400, 66, 10, {one:1, col:i, real:k === up})));
 const lampsDone = s => s.shade.every(Boolean), hung = s => s.gar.every(g => g === 3);
@@ -56,11 +71,12 @@ const ghostX = (s, i) => WEDDING.ghosts[i][0] + WEDDING.ghosts[i][1]*Math.sin(s.
 const springTop = t => { const {hi, lo} = HIMACHAL.spring; return (hi+lo)/2 - (lo-hi)/2*Math.max(-1, Math.min(1, 1.5*Math.sin(t/42))); };
 const body = x => ({x, y:400-H, w:W, h:H, vx:0, vy:0, coy:0, buf:0, pj:false, pa:false, bn:false, lift:false, cast:0, face:1, cp:0, ride:false, fly:false});
 const hit = (a, b) => a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
-const create = (lv = 0) => ({lv, p:[body(60), body(110)], link:null, req:null, cool:0, gate:false, rock:true, moon:0,
+const create = (lv = 0) => ({lv, p:[body(60), body(110)], link:null, req:null, cool:0, gate:false, rock:!!LEVELS[lv].rock, moon:0,
   locked:false, power:false, lt:0, ly:400, done:false, time:0, falls:0, hearts:LEVELS[lv].hearts.map(() => false),
   frozen:0, top:400, frost:0, fire:false, wheel:false, down:[false,false], last:0, cx:HIMACHAL.car.x0, cv:0, to:0, floes:[0,0,0,0],
   tide:416, ebb:0, sea:486, afloat:false, tilt:-1, down2:-1, awn:false, bx:GOA.boat.x0, bv:0,
-  lamps:[0,0,0], shade:[false,false,false], show:0, known:[false,false,false,false], sym:0, gar:[0,0,0], sunT:0, moonT:0, grand:false, swept:0});
+  lamps:[0,0,0], shade:[false,false,false], show:0, known:[false,false,false,false], sym:0, gar:[0,0,0], sunT:0, moonT:0, grand:false, swept:0,
+  trol:MUMBAI.trolley.x0, tr:0, toff:-2700, sc:0, sv:0, rem:1500, crowd:true, umb:0, sp:0, join:0, neck:false, fizz:0});
 const deck = s => s.sea-16, sawY = (s, i) => 380 + (i ? 20 : -20)*s.tilt; // tilt -1: left end down
 
 const lit = (s, q) => Math.abs(s.p[0].x+11-q.x-37) < GOA.light && s.p[0].y < 560; // Austin's glow makes the cave stones real
@@ -82,6 +98,14 @@ function solids(s) {
     const open = [lampsDone(s), s.sym === 3, hung(s), s.grand];
     a.push(...L.planks, ...tiles.filter(q => q.real).map(q => ({...q, on:'t'+q.col})));
     L.doors.forEach((d, i) => { a.push(R(d.x,-900,d.w,900+d.y)); if (!open[i]) a.push(d); });
+  } else if (s.lv === 4) {
+    const T = L.trolley, [t0, t1] = L.train;
+    a.push(...L.planks, R(s.trol, T.y, T.w, 54, {on:'tro'}), R(t0,-900,t1-t0,1150));
+    if (s.tr < 2) a.push(R(t0,-900,14,1300)); else a.push(R(t0,400,t1-t0,500), L.rack);  // the platform gate opens once the train has stopped
+    if (s.tr > 2) a.push(R(t0-14,-900,14,1300));
+    if (s.tr < 5) a.push(R(t1,-900,14,1300));
+    if (s.crowd) a.push(L.crowd);
+    for (let i=0; i<L.taxi.n; i++) a.push(R(taxiX(s.time, i), 400, L.taxi.w, 10, {one:1, on:'x'+i}));
   } else {
     a.push(...L.planks, R(s.cx, L.car.y, L.car.w, 10, {one:1, on:'car'}));
     if (s.frozen > 0) a.push(R(L.spring.x, s.top, L.spring.w, 10, {one:1, on:'ice'}));
@@ -150,10 +174,11 @@ function step(s, inp) {
       b.cast = 28;
       const at = (x, y = 400, d = 48) => Math.abs(b.x+11-x) < d && Math.abs(b.y+H-y) < 60;
       if (n === 0) {
-        if (at(L.rock.x+23, L.rock.y+110, 76)) s.rock = false;
+        if (L.rock && at(L.rock.x+23, L.rock.y+110, 76)) s.rock = false;
         if (s.lv === 0) { if (at(L.sun)) s.locked = true; if (at(L.liftSun)) s.power = true; }
         else if (s.lv === 1 && at(L.fire, 262, 75)) s.fire = true;
         else if (s.lv === 3) { L.lamps.forEach(([x, y], i) => { if (at(x, y, 56)) s.lamps[i] = 540; }); if (at(L.suns)) s.sunT = 720; }
+        else if (s.lv === 4) { if (at(L.signal, 400, 65) && s.tr === 0) s.tr = 1; if (at(L.box, 400, 60) && !s.sp && !s.neck) s.sp = L.box; }
       } else if (s.lv === 0) { if (L.moons.some(x => at(x))) s.moon = 600; }
       else if (s.lv === 2) {
         if (at(L.shells[0], 400, 60)) s.ebb = 780;
@@ -162,6 +187,10 @@ function step(s, inp) {
         L.lamps.forEach(([x, y], i) => { if (at(x, y, 56) && s.lamps[i] > 0) s.shade[i] = true; });
         if (b.x > 1060 && b.x < 1900) s.show = 330;
         if (at(L.moons)) s.moonT = 720;
+      } else if (s.lv === 4) {
+        if (s.tr === 2 && s.p.every(q => q.x > L.train[0]+8 && q.x < L.train[1])) s.tr = 3;
+        else if (b.x > L.spray[1]+120) { s.umb = 0; if (at(L.joint, 400, 75)) s.join = 120; }  // by the lamps her magic is moonlight, not the umbrella
+        else if (b.x > 3650) s.umb = 420;
       } else {
         if (Math.abs(b.x+11-1110) < 260) { s.frozen = 660; s.top = springTop(s.time); }
         if (b.x > 3470 && b.x < 4130) { s.frost = 600; s.floes = s.floes.map(() => 0); }
@@ -213,6 +242,20 @@ function step(s, inp) {
     }
     if (s.sunT > 0) s.sunT--; if (s.moonT > 0) s.moonT--;
     if (s.sunT > 0 && s.moonT > 0) s.grand = true;
+  } else if (s.lv === 4) {
+    // the luggage trolley is too heavy for one
+    const T = L.trolley, low = b => Math.abs(b.y+H-400) < 1 && Math.abs(b.x+b.w-s.trol) < 4;
+    const heave = s.link ? inp[s.link.leader].r && low(s.link.box) : s.p.every((b, n) => inp[n].r && low(b));
+    if (heave && s.trol < T.x1) { const d = Math.min(1.5, T.x1-s.trol); s.trol += d; for (const b of riders) if (low({...b, x:b.x+d})) b.x += d; }
+    // train: 0 none, 1 arriving, 2 at the platform, 3 running, 4 braking, 5 at the last stop
+    if (s.tr === 1) { s.toff += Math.max(.5, Math.min(17, -s.toff*.028)); if (s.toff >= 0) { s.toff = 0; s.tr = 2; } }
+    if (s.tr === 3) { s.sv = Math.min(13, s.sv+.06); if (s.p.every(b => b.x > 2490)) s.tr = 4; }
+    if (s.tr === 4) { s.sv = Math.min(s.sv, Math.max(.35, s.rem*.022)); s.rem -= s.sv; if (s.rem <= 0) { s.rem = 0; s.sv = 0; s.tr = 5; } }
+    s.sc += s.sv;
+    if (s.crowd && s.tr === 3 && s.p.some(b => stands(b, L.bell, L.rack.y))) s.crowd = false;
+    for (const b of riders) if (b.ride && b.ride[0] === 'x') { const i = +b.ride[1], d = taxiX(s.time, i)-taxiX(s.time-1, i); if (d > 0) b.x += d; }
+    if (s.umb > 0) s.umb--; if (s.join > 0) s.join--; if (s.fizz > 0) s.fizz--;
+    if (s.sp > 0 && !s.neck) { const was = s.sp; s.sp += 2.4; if (was < L.joint && s.sp >= L.joint && !s.join) { s.sp = 0; s.fizz = 60; } if (s.sp >= L.last) s.neck = true; }
   } else {
     if (s.frozen > 0) s.frozen--;
     if (s.frost > 0) s.frost--;
@@ -230,9 +273,15 @@ function step(s, inp) {
     s.floes = s.floes.map((c, i) => c >= 55 ? (c > 210 ? 0 : c+1) : s.frost > 0 ? c : riders.some(b => b.lift === 'f'+i) || c ? c+1 : 0);
   }
   const so = solids(s), windy = b => s.lv === 1 && b.x > L.wind[0] && b.x < L.wind[1];
-  if (s.link) { const b = s.link.box; move(b, inp[s.link.leader], so, false, L.shrooms, windy(b) ? -1.2 : 0); place(s); }
-  else s.p.forEach((b, n) => move(b, inp[n], so, n === 1, L.shrooms, windy(b) ? -5.2 : 0));
+  const shove = b => { if (s.lv !== 4) return 0; const m = b.x+b.w/2, j = joltAt(s.time);
+    if (s.tr === 3 && m > L.jolt[0] && m < L.jolt[1] && j >= 145 && j < 195 && !byPole(b)) return -6.5;
+    return m > L.spray[0] && m < L.spray[1] && waveAt(s.time) >= 100 && !dry(s, b) ? -10 : 0; };
+  // in Mumbai you can stand on each other's shoulders
+  const lap = (b, o) => s.lv === 4 && o.coy === 6 && !o.lift ? [...so, R(o.x-5, o.y, 32, 8, {one:1, on:'hd'})] : so;
+  if (s.link) { const b = s.link.box; move(b, inp[s.link.leader], so, false, L.shrooms, windy(b) ? -1.2 : shove(b)); place(s); }
+  else s.p.forEach((b, n) => move(b, inp[n], lap(b, s.p[1-n]), n === 1, L.shrooms, windy(b) ? -5.2 : shove(b)));
   const lost = b => b.y > 640 || L.water && b.x > L.water[0] && b.x < L.water[1] && b.y > L.water[2]
+    || s.lv === 4 && b.x+11 > L.road[0] && b.x+11 < L.road[1] && b.y+H > 436
     || s.lv === 2 && (b.x+11 > L.tide.x0 && b.x+11 < L.tide.x1 && b.y+H > s.tide+26 || b.x+11 > L.sea[0] && b.x+11 < L.sea[1] && b.y+H > s.sea+22);
   if (s.p.some(lost)) {
     release(s);
@@ -242,11 +291,25 @@ function step(s, inp) {
     if (b.coy === 6 && !b.lift) L.spawns.forEach(([x, y], i) => { if (b.x >= x-20 && Math.abs(b.y+H-y) < 1) b.cp = Math.max(b.cp, i); });
     L.hearts.forEach(([x, y], i) => { if (!s.hearts[i] && hit(b, R(x-15,y-17,30,34))) s.hearts[i] = true; });
   }
-  s.done = s.lv === 3 ? s.grand && !!s.link && s.p.every(b => Math.abs(b.x+11-L.mandap) < 80 && b.coy === 6) : s.lv === 2 ? !!s.link && s.p.every(b => Math.abs(b.x+11-L.sunset) < 110 && b.coy === 6) : s.lv === 0 ? s.p.every(b => Math.abs(b.x+11-L.door) < 50 && b.coy === 6) : s.fire && s.p.every(b => Math.abs(b.x+11-L.fire) < 110 && b.coy === 6);
+  s.done = s.lv === 4 ? s.neck && !!s.link && s.p.every(b => Math.abs(b.x+11-L.wall) < 110 && b.coy === 6) : s.lv === 3 ? s.grand && !!s.link && s.p.every(b => Math.abs(b.x+11-L.mandap) < 80 && b.coy === 6) : s.lv === 2 ? !!s.link && s.p.every(b => Math.abs(b.x+11-L.sunset) < 110 && b.coy === 6) : s.lv === 0 ? s.p.every(b => Math.abs(b.x+11-L.door) < 50 && b.coy === 6) : s.fire && s.p.every(b => Math.abs(b.x+11-L.fire) < 110 && b.coy === 6);
 }
 function hint(s) {
   const [a, b] = s.p, m = Math.min(a.x, b.x), M = Math.max(a.x, b.x);
   if (s.done) return '';
+  if (s.lv === 4) {
+    const L = MUMBAI;
+    if (m < 640) return M > 640 ? 'Now bring the other one over' : s.trol < L.trolley.x1 ? (M < 200 ? 'Off to Marine Drive by local train! The ticket office is in the way' : s.link ? 'Push together!' : 'That trolley is too heavy alone. Hold hands and push it to the wall') : 'Climb the trolley and hop over the ticket office';
+    if (s.tr === 0) return M < 1100 ? 'Head for the signal at the end of the platform' : 'Austin: turn the signal red so the train stops';
+    if (s.tr === 1) return 'Here comes the local';
+    if (s.tr === 2) return m > L.train[0] ? 'Saili: turn the signal green with magic' : 'Get in, both of you';
+    if (s.tr === 3) { if (s.crowd) return a.lift === 'hd' || b.lift === 'hd' || M < 1850 && Math.min(a.y, b.y) < 270 ? 'Ring the bell on the luggage rack' : 'Packed! Stand on each other’s shoulders to reach the rack'; if (m < 2480) { const j = joltAt(s.time); return j >= 115 && j < 195 ? 'Hold a pole!' : 'The train jolts. Run from pole to pole'; } return 'Wait at the front door'; }
+    if (s.tr === 4) return 'Next station, Churchgate';
+    if (m < 2990) return 'The road is flooded! Hop on a taxi';
+    if (m < 3640) return 'Ride the taxis across';
+    if (m < 4440) return m < 3900 && M < 3900 ? 'Marine Drive! Mind the big waves' : s.umb > 60 ? 'Stay close under the umbrella and keep walking' : 'Saili: open your umbrella with magic. Austin: stay close to her';
+    if (!s.neck) return s.fizz ? 'So close! The spark needs moonlight at the broken lamp' : s.sp ? (s.sp > L.joint ? 'Look at the lights!' : 'Saili: use magic at the broken lamp as the spark arrives') : Math.abs(b.x+11-L.joint) < 75 ? 'Austin: send a spark from the switch box' : 'The Queen’s Necklace is dark. Saili: wait by the broken lamp';
+    return s.link ? 'Sit on the sea wall together' : 'Hold hands. The chai is ready';
+  }
   if (s.lv === 3) {
     const L = WEDDING;
     if (!lampsDone(s)) { const i = L.lamps.findIndex(([x], k) => s.lamps[k] > 0 && !s.shade[k]); return M < 300 ? 'The palace has gone dark on the wedding night. Who took the lights?' : i >= 0 ? 'Saili: shield the flame with magic before the wind blows it out' : 'Austin: light the brass lamps with magic'; }
@@ -284,6 +347,6 @@ function hint(s) {
   if (m < 3060) return s.link ? 'Cross together, and don’t let go' : 'Stand close and hold hands to grow the bond bridge';
   return 'Step into the moon gate together';
 }
-return {levels:LEVELS, tiles, lampsDone, hung, ghostX, springTop, deck, sawY, lit, create, step, act, release, near, hint};
+return {levels:LEVELS, taxiX, joltAt, waveAt, dry, tiles, lampsDone, hung, ghostX, springTop, deck, sawY, lit, create, step, act, release, near, hint};
 })();
 if (typeof module !== 'undefined') module.exports = G;
