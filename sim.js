@@ -1,6 +1,7 @@
 // World rules for the 3D game: no drawing, no network. The host (or a solo player) runs this 60 times a second.
 // x = east, z = south, y = up, in metres. Player 0 is Austin (sun), player 1 is Saili (moon).
 const Sim = (() => {
+const NEST = typeof Home !== 'undefined' ? Home : require('./home.js');
 const DT = 1/60, GRAV = 17, R = .34, WALK = 3.1, RUN = 6.3, TAU = Math.PI*2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = (a, b, v) => { const t = clamp((v-a)/(b-a), 0, 1); return t*t*(3-2*t); };
 const hyp = Math.hypot, rng = seed => () => { seed = seed+0x6D2B79F5|0; let t = Math.imul(seed^seed>>>15, 1|seed); t = t+Math.imul(t^t>>>7, 61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
@@ -34,6 +35,7 @@ function yardH(x, z) {
   h += (2.4-h)*(1-sm(12, 17.5, hyp(x, z+27)));                                      // portal terrace
   h += (.6-h)*(1-sm(6.5, 10, hyp(x+22, z-4)));                                      // cabin garden
   h += (6.2-h)*(1-sm(3.5, 14, hyp(x-31, z+8)));                                     // lookout
+  h += (.55-h)*(1-sm(5.2, 9.5, hyp(x-NEST.FARM[0], z-NEST.FARM[1])));                 // the farm
   h += (-.75-h)*(1-sm(3.6, 7.2, hyp(x-15, z-17)));                                  // pond
   h += (.9-h)*(1-sm(3.6, 7, hyp(x-5, z-31))); h += (.7-h)*(1-sm(3, 7, hyp(x+13, z-25)));                                        // campfire
   return h;
@@ -43,7 +45,7 @@ const PORTALS = [
   portal('forest','Moonlit Forest','The glowing woods where your story began.','classic:0',Math.PI*1.03),
   portal('himachal','Himachal Hideaway','Snow, pines and a campfire under the stars.','world:1',Math.PI*1.19,'classic:1'),
   portal('goa','Goa Getaway','Tides, rooftops and one perfect sunset.','world:2',Math.PI*1.345,'classic:2'),
-  portal('wedding','The Wedding Mystery','A palace, a blackout and a missing garland.','classic:3',Math.PI*1.5),
+  portal('wedding','The Wedding Mystery','A garden, a blackout and a missing keepsake.','world:3',Math.PI*1.5,'classic:3'),
   portal('mumbai','Mumbai Meri Jaan','The local train, taxis and Marine Drive.','classic:4',Math.PI*1.655),
   portal('cafe','Kootus Café','Still asleep. This world is not built yet.','',Math.PI*1.81),
   portal('star','The Starbound Realm','Still asleep. This world is not built yet.','',Math.PI*1.97),
@@ -112,10 +114,32 @@ const GOA = {
   houses:[[22,-17,3.2,2.6,.15,0],[31,-21,3,2.6,-.1,1],[47,-6,2.7,3.2,.1,2],[45,8.5,2.8,2.8,-.25,3],[20,1,2.5,2.8,.2,4]], shacks:[[14,3,.1],[11,-33,-.25]],
   lamps:[[25,4],[36,-8],[30,14],[17,14],[7,-14],[-13,52],[-68,4],[-10.5,7.6]], parasols:[[4,-3],[6,2.5],[3,34],[8,40]],
 };
-const WORLDS = [HOME, HIM, GOA];
+// ---------- The Wedding Mystery: a palace garden at dusk. The stage is north, the gate is south ----------
+const POND = {x:-31, z:-35, rx:16, rz:13.5, y:-.35}, ISLE = [-31,-35], TERR = [27,-31];
+function wedH(x, z) {
+  let h = (.25+wob(x*.9, z*.9)*.5)*sm(18, 25, hyp(x, z-3))*sm(3, 7, Math.abs(x));
+  h += (0-h)*(1-sm(3.4, 7, seg(x, z, [-11.5,-6], [-11.5,-37])[0]));                             // the lantern walk
+  h += (3.4-h)*(1-sm(7.2, 16.5, hyp(x-TERR[0], z-TERR[1])));                                     // the little terrace
+  h += (-3-h)*(1-sm(.84, 1, hyp((x-POND.x)/POND.rx, (z-POND.z)/POND.rz))); h += (.3-h)*(1-sm(7, 8.4, hyp(x-ISLE[0], z-ISLE[1])));
+  return h-14*sm(44.5, 58, Math.abs(x))-14*sm(47.5, 60, z);
+}
+const DECO = [[1,4,2,3],[3,2,4,1],[2,3,1,4],[4,1,3,2]], GIFT = [[2,0],[0,2],[1,1],[2,1]];          // stands: gate-west, gate-east, stage-west, stage-east. gifts: [box colour, ribbon colour]
+const LAMPS6 = [[-13.9,-9],[-9.3,-13.5],[-13.9,-18],[-9.3,-22.5],[-13.9,-27],[-9.3,-31.5]], LEAVES = [0,1,2,3,4,5].map(i => [-15.2-i*1.62, -35+Math.sin(i*1.25)*.55]);
+const BOXES9 = Array.from({length:9}, (_, i) => { const a = .35+i*(TAU-.7)/8; return {x:ISLE[0]+Math.cos(a)*5.3, z:ISLE[1]+Math.sin(a)*5.3, a, c:i*2%9%3, b:i*2%9/3|0}; });
+const WED = {
+  id:3, name:'The Wedding Mystery', line:'The lights are out and a keepsake is missing', H:wedH, start:[0,38], floor:-9, checks:[[0,38],[-11.5,-30]],
+  portals:[{id:'home', name:'Bond Sanctuary', line:'Back to your island.', open:'world:0', x:8.5, z:39.5, ry:-2.2}, {id:'home2', name:'Bond Sanctuary', line:'Back to your island.', open:'world:0', x:15, z:-13, ry:-.7, after:true}],
+  water:[POND], fire:[31,-28], arch:[0,-15], deck:{x:0, z:-16.4, hx:7.4, hz:5.4, top:.8}, stands:[[-9.6,11.5],[9.6,11.5],[-9.6,-3.5],[9.6,-3.5]], boards:[[-31,12],[31,12]],
+  notes:[[-37,29],[36.5,29.5],[24.5,-35.5],[3.6,-26.5]],                                             // even ones are gold for Austin, odd ones lavender for Saili
+  seats:[{x:-.5,z:-19.4,ry:0,y:1.24},{x:.5,z:-19.4,ry:0,y:1.24}, {x:33,z:-28.5,ry:-Math.PI/2},{x:33,z:-27.5,ry:-Math.PI/2}, {x:21.4,z:-33,ry:-Math.PI/2+.25},{x:21.7,z:-32,ry:-Math.PI/2+.25}, {x:-37.5,z:11.5,ry:Math.PI/2},{x:-37.5,z:12.5,ry:Math.PI/2}, {x:37.5,z:11.5,ry:-Math.PI/2},{x:37.5,z:12.5,ry:-Math.PI/2}, {x:-5.4,z:-37.5,ry:-Math.PI/2},{x:-5.4,z:-36.5,ry:-Math.PI/2}, {x:-14.6,z:4,ry:Math.PI/2},{x:-14.6,z:5,ry:Math.PI/2}, {x:14.6,z:4,ry:-Math.PI/2},{x:14.6,z:5,ry:-Math.PI/2}],
+  hearts:[[0,24],[-22,34],[23,36],[-39,4],[-25,20],[39,18],[25,4],[0,3],[-5.6,-19.5,1,1.75],[7,-27],[39,-12],[31,-35.5],[-31,-29.2],[-38,-36],[-39,-14],[19,-20]],
+  lamps:[[-4,31],[4,31],[-15.5,14],[15.5,14],[-24,8],[24,8],[-20,24],[20,24],[20,-14],[-4,-29]], poles:[0,1,2,3,4,5,6,7].map(i => { const a = i/8*TAU+TAU/16; return [Math.cos(a)*17.2, 3+Math.sin(a)*17.2]; }),
+  tables:[[-19.5,-3],[20,-4],[-23,29.5],[22.5,29.5]], hedges:[[-31,18.6,5,.45],[-31,5.4,5,.45],[31,18.6,5,.45],[31,5.4,5,.45],[-11,30,4.2,.45],[11,30,4.2,.45],[9.5,-23.5,4.2,.45],[-6.6,-25,.45,3]],
+};
+const WORLDS = [HOME, HIM, GOA, WED];
 // where the boat is: b runs from 0 (jetty) to 1 (sunset islet)
 function boatAt(b) { const t = sm(0, 1, b), u = 1-t, [a, c, e] = GOA.boat, x = u*u*a[0]+2*u*t*c[0]+t*t*e[0], z = u*u*a[1]+2*u*t*c[1]+t*t*e[1], dx = u*(c[0]-a[0])+t*(e[0]-c[0]), dz = u*(c[1]-a[1])+t*(e[1]-c[1]); return {x, z, ry:Math.atan2(dx, dz)}; }
-const SUN = [Math.atan2(-.55,-.72), Math.atan2(-.78,-.42), -Math.PI/2];  // where the sun stands in each world
+const SUN = [Math.atan2(-.55,-.72), Math.atan2(-.78,-.42), -Math.PI/2, Math.atan2(-.82,-.5)];  // where the sun stands in each world
 function seatAt(s, i) { if (i >= 100) { const g = s.rug || {x:s.p[i-100].x, z:s.p[i-100].z, y:s.p[i-100].y, ry:0}, k = s.rug ? (i-100 ? .46 : -.46)*(g.f || 1) : 0; return {x:g.x+Math.cos(g.ry)*k, z:g.z-Math.sin(g.ry)*k, y:g.y+.03, ry:g.ry}; } const q = WORLDS[s.w].seats[i]; if (q.boat == null) return q; const b = boatAt(s.pz.b), y = Math.max(s.pz.lv, goaH(b.x, b.z)-.1)+q.y; return {x:b.x+Math.cos(b.ry)*q.boat, z:b.z-Math.sin(b.ry)*q.boat, ry:b.ry, y, boat:true}; }
 
 // ---------- scenery that both the rules and the artwork need ----------
@@ -129,6 +153,8 @@ function scatter(W) {
     wall(0,-3.2,4,t); wall(-4,0,t,3.2); wall(4,0,t,3.2); wall(-2.5,3.2,1.5,t); wall(2.5,3.2,1.5,t); wall(0,3.2,1,t,.55,2.15);
     out.boxes.push({x:C.x-2.9, y, z:C.z-2.2, hx:.9, h:.5, hz:.8, ry:0, k:'bed'}, {x:C.x+2.9, y, z:C.z-2.75, hx:.8, h:1.9, hz:.25, ry:0, k:'shelf'}, {x:C.x-3.3, y, z:C.z+.8, hx:.4, h:.46, hz:1.05, ry:0, k:'couch'}, {x:C.x, y, z:C.z-2.85, hx:.75, h:1.2, hz:.3, ry:0, k:'hearth'});
     out.boxes.push({x:15, y:-.05, z:17, hx:7.4, h:.32, hz:1.05, ry:.5, k:'bridge'});
+    { const N = NEST, [fx, fz] = N.FARM, free = [[fx,fz,6.6],[...N.BOX,2.4],[...N.DEN,2.8],...N.SLOTS.filter(q => !q[3]).map(q => [q[1],q[2],2.7]),...N.SPOTS.map(q => [q[0],q[1],1.5])], ok = q => clear(q.x,q.z,2,free); out.trees = out.trees.filter(ok); out.rocks = out.rocks.filter(ok);
+      for (const s of [-1,1]) out.boxes.push({x:fx, z:fz+s*4.1, y:.3, hx:4.2, h:.95, hz:.07, ry:0, k:'low'}); out.boxes.push({x:fx+4.2, z:fz, y:.3, hx:.07, h:.95, hz:4.1, ry:0, k:'low'}, {x:N.BOX[0], z:N.BOX[1], y:H(...N.BOX)-.2, hx:.24, h:1.6, hz:.24, ry:0, disc:.26}, {x:N.DEN[0], z:N.DEN[1], y:H(...N.DEN)-.2, hx:.8, h:1.3, hz:.7, ry:.5, k:'den'}, {x:C.x+N.STOVE[0]+.02, y, z:C.z+N.STOVE[1], hx:.4, h:.94, hz:1.3, ry:0, k:'counter'}); }
     out.rocks.push({x:0, z:0, s:0, ry:0, r:1.5, top:4, hide:true});
   } else if (W.id === 2) {
     const keep = [[31,-4,19],[14,30,4],[22,34,5],[11,-22,5],[5,22,4],[9,14.7,3],[-4,9,9.5],[-20,58,9],[-27,61,3],[-77,-4,5],[-70,-4,6.5],[-63,-4,6],[-83,-4,6],[-70,-12,4],[-14,-60,9.5],[14,3,5],[11,-33,5],...W.hearts.map(h => [h[0],h[1],2]),...W.winds.map(w => [w.x,w.z,5.5]),...W.lamps.map(l => [l[0],l[1],1.5]),...W.parasols.map(l => [l[0],l[1],2.5])];
@@ -140,6 +166,12 @@ function scatter(W) {
     { const l = W.light, y = H(l.x,l.z); out.rocks.push({x:l.x, z:l.z, s:0, ry:0, r:1.9, top:l.top-y+3.4, hide:true}); out.boxes.push({x:l.x, z:l.z, y:l.top-4.7, h:.5, hx:3.4, hz:3.4, ry:0, disc:3.4, k:'isle'}); }
     for (const [x,top,z,rad] of W.stacks) out.boxes.push({x, z, y:-8, h:8+top, hx:rad, hz:rad, ry:0, disc:rad, k:'stack'});
     const J = W.jetty; out.boxes.push({x:J.x, z:J.z, y:J.top-.3, h:.3, hx:J.hx, hz:1.3, ry:0, k:'jetty'});
+  } else if (W.id === 3) {
+    const D = W.deck, keep = [[0,3,20],[-31,12,9.5],[31,12,9.5],[0,34,8],[0,42,6],[8.5,39.5,5],[-31,-35,18.5],[27,-31,11],[0,-17,13],[-5,-37,3],[15,-13,5],[4,-26,4],...W.hearts.map(h => [h[0],h[1],2]),...W.notes.map(h => [h[0],h[1],2.6]),...W.lamps.map(h => [h[0],h[1],2]),...W.tables.map(h => [h[0],h[1],3.6]),...W.hedges.map(h => [h[0],h[1],h[2]+1.4])];
+    for (let i=0; i<4000 && out.trees.length<46; i++) { const x = (r()-.5)*83, z = -48+r()*92, y = H(x,z), rimY = Math.min(42-Math.abs(x), 45-z, z+50) < 7; if (!clear(x,z,3,keep) || y > 2.5 || y < -.2 || seg(x,z,[-11.5,-6],[-11.5,-37])[0] < 5 || out.trees.some(t => hyp(t.x-x,t.z-z) < (rimY ? 3.6 : 6.5)) || !rimY && r() < .75) continue; out.trees.push({x, z, s:.8+r()*.45, k:rimY && r() < .5 ? 3 : r()*2|0, ry:r()*6, r:.4, top:7}); }
+    out.boxes.push({x:D.x, z:D.z, y:0, hx:D.hx, h:D.top, hz:D.hz, ry:0, k:'stage'}, {x:0, z:D.z+D.hz+.55, y:0, hx:3.4, h:.4, hz:.62, ry:0, k:'stage'}, {x:0, z:-19.5, y:D.top, hx:1.25, h:.44, hz:.42, ry:0, k:'low'}, {x:0, z:-20, y:D.top, hx:1.25, h:1.3, hz:.16, ry:0, k:'low'});
+    for (const [x,z,hx,hz] of W.hedges) out.boxes.push({x, z, y:H(x,z)-.3, hx, h:1.5, hz, ry:0, k:'hedge'});
+    for (const [x,z,hx,hz] of [[-43,-2,.4,50],[43,-2,.4,50],[0,46.5,44,.4],[0,-51,44,.4]]) out.boxes.push({x, z, y:-3, hx, h:12, hz, ry:0, k:'low'});
   } else {
     const keep = [[-25,33,5],[25,35,5],[0,-4,8],[4.4,14.4,4],[24,-26,3.4],[28,-32,5],[33,-27,6],[0,-67,8],[0,-37.5,5],[0,58,6],[-9,-69,3.4],[9.5,-70,3.4],[-37,41,3.6],[-33,49,5],[35,51,5],...W.hearts.map(h => [h[0],h[1],2])];
     for (let i=0; i<4000 && out.trees.length<112; i++) { const x = (r()-.5)*104, z = 64-r()*146, y = H(x,z); if (Math.abs(x) < 3.8 || y < .1 || y > 13 || !clear(x,z,3,keep) || out.trees.some(t => hyp(t.x-x,t.z-z) < 2.7)) continue; if (z < 24.5 && z > 15.5 || z < -36 && z > -60.5) continue; if (hyp(H(x+.5,z)-y, H(x,z+.5)-y) > .75) continue; out.trees.push({x, z, s:.8+r()*.85, k:r()*3|0, ry:r()*6, r:.4, top:8}); }
@@ -164,6 +196,7 @@ function scatter(W) {
   for (const g of W.portals) if (!g.after) for (const d of [-1.68,1.68]) { const [x, z] = at(g,d,0); post(x,z,.36,3.6); }
   if (W.id === 0) { for (let i=0;i<8;i++) { const a = i/8*TAU+.2; post(W.garden[0]+Math.cos(a)*3.1,W.garden[1]+Math.sin(a)*3.1,.32,1.1); } post(34.6,-6.2,.62,1.9); post(W.cabin.x+3.5,W.cabin.z+2.7,.3,1); const b = out.boxes.find(q => q.k === 'bridge'); for (const d of [-1.12,1.12]) { const [x, z] = at(b,0,d); out.boxes.push({x, z, ry:b.ry, y:.2, hx:7.2, h:.92, hz:.05, k:'low'}); } }
   else if (W.id === 2) { for (const c of W.chimes) post(c[0],c[1],.55,1.4); post(W.shell[0],W.shell[1],.8,1.2); post(PEARL[0],PEARL[1],.7,1.3); for (const q of W.parasols) post(q[0],q[1],.12,2.4); for (const [x,z,ry] of W.shacks) for (const [a,b] of [[-2.2,-1.8],[2.2,-1.8],[-2.2,1.8],[2.2,1.8]]) { const [px, pz] = at({x,z,ry},a,b); post(px,pz,.12,2.3); } }
+  else if (W.id === 3) { for (const q of [...W.stands]) post(q[0],q[1],.62,1.5); for (const q of W.boards) post(q[0],q[1]-.1,.55,2); for (const q of LAMPS6) post(q[0],q[1],.3,2.4); for (const q of W.poles) post(q[0],q[1],.16,5); for (const q of W.tables) post(q[0],q[1],1.15,1); for (const q of BOXES9) post(q.x,q.z,.5,1.2); for (let i=0;i<6;i++) { const a = i/6*TAU; post(ISLE[0]+Math.cos(a)*2.7,ISLE[1]+Math.sin(a)*2.7,.2,4); } post(...ISLE,.7,1); for (const x of [-4.6,4.6]) for (const z of [-12.4,-20.2]) post(x,z,.24,5); for (const x of [-2,2]) post(x,-15,.26,4); for (const x of [-3.2,3.2]) post(x,33.4,.4,4.5); }
   else { for (const [q, r, t] of [[W.sun,1.05,2.6],[W.moon,1.05,2.6],[W.iceStone,1.05,2.6],[W.star,1.05,2.6],[W.brazier,.72,1.4],[[W.heart[0]-3.2,W.heart[1]],.9,1.9],[W.snowman,.6,2.2],[[-8,-71],.1,3.6],[[8,-71],.1,3.6]]) post(q[0],q[1],r,t); }
   return out;
 }
@@ -172,12 +205,17 @@ const SCENE = WORLDS.map(scatter);
 const body = (x, y, z) => ({x, y, z, vx:0, vy:0, vz:0, yaw:Math.PI, g:true, coy:0, buf:0, pj:false, pa:false, gl:1.3, cast:0, cp:0, sit:-1, em:'', et:0, sp:0, wg:4, fl:0, sw:0, rd:0, fp:0, fs:null, fw:0, rx:x, ry:y, rz:z});
 function create(w = 0, keep) {
   const W = WORLDS[w], [x, z] = W.start, s = {w, time:0, p:[-1,1].map(d => body(x+d*.8, W.H(x+d*.8, z), z)), link:null, req:null, cool:0, duo:null, h:W.hearts.map(() => 0),
-    pz:{sun:0, moon:0, gate:false, ice:0, lake:false, star:0, fire:false, ...(w === 2 && {low:0, lv:0, pearl:false, wake:false, wx:COVE[0], wy:2.6, wz:COVE[1], wt:0, beam:false, seq:keep?.seq|0, note:0, nt:0, bad:0, bells:false, b:0, dir:1})}, done:false, falls:0};
+    pz:{sun:0, moon:0, gate:false, ice:0, lake:false, star:0, fire:false, ...(w === 2 && {low:0, lv:0, pearl:false, wake:false, wx:COVE[0], wy:2.6, wz:COVE[1], wt:0, beam:false, seq:keep?.seq|0, note:0, nt:0, bad:0, bells:false, b:0, dir:1}), ...(w === 3 && {seq:keep?.seq|0, d0:0, d1:0, d2:0, d3:0, c0:false, c1:false, deco:false, lit:0, lt:0, path:false, n0:false, n1:false, n2:false, n3:false, g0:-1, g1:-1, gt:0, miss:0, mb:-1, keep:false}), ...(w === 0 && {tr:keep?.tr|0, dm:keep?.dm|0})}, done:false, falls:0};
   if (keep?.link) link(s, keep.link.leader); return s;
 }
+const KEEP = [[-7.4,-6.4],[7.4,-6.4],[0,-10.6]];  // where the mountain lantern, the seashell and the wedding arch stand in the Sanctuary
 // solid things that depend on the puzzles
 function dynamic(s) {
-  const a = [], P = s.pz; if (s.w !== 1) return a;
+  const a = [], P = s.pz;
+  if (s.w === 3 && P.path) for (const [x,z] of LEAVES) a.push({x, z, y:-.4, h:.42, hx:1.12, hz:1.12, ry:0, disc:1.12});
+  if (s.w === 0 && P.dm) NEST.SLOTS.forEach(([, x, z, i], k) => { if (P.dm>>k&1) { const X = i ? HOME.cabin.x+x : x, Z = i ? HOME.cabin.z+z : z, d = i ? .24 : .62; a.push({x:X, z:Z, y:i ? .6 : homeH(X,Z)-.2, h:1.25, hx:d, hz:d, ry:0, disc:d}); } });
+  if (s.w === 0) for (const [bit, x, z, d] of [[1,...KEEP[0],.5],[2,...KEEP[1],.5],[4,KEEP[2][0]-1.75,KEEP[2][1],.28],[4,KEEP[2][0]+1.75,KEEP[2][1],.28]]) if (P.tr & bit) a.push({x, z, y:0, h:3, hx:d, hz:d, ry:0, disc:d});
+  if (s.w !== 1) return a;
   if (!P.gate) a.push({x:0, y:0, z:20, hx:3.9, h:9.5, hz:.5, ry:0});
   const ice = (z, hz) => a.push({x:0, y:-.75, z, hx:1.7, h:.6, hz, ry:0});
   if (P.ice > 0 || P.lake) ice(6.9, 7.2); if (P.lake) ice(-14.6, 7.4);
@@ -257,12 +295,13 @@ function sitTogether(s, from, sun) { const [a, b] = s.p, W = WORLDS[s.w], f = s.
 const TWO = {hug:170, five:75, flower:150, dance:1500, 'pose:hug':900, 'pose:five':900, 'pose:stand':900}, ASK = ['hand','sit2','sun',...Object.keys(TWO)];
 function stand(s, n) { const W = WORLDS[s.w], up = p => { const i = p.sit; if (i >= 100) { p.sit = -1; p.vx = p.vy = p.vz = 0; p.g = true; return; } if (!W.seats[i]) return; const q = seatAt(s, i); p.sit = -1; if (q.boat) { const e = GOA.land[s.pz.b > .5 ? 1 : 0], home = s.pz.b === 0 || s.pz.b === 1; if (home) { p.x = e[0]+(i ? .5 : -.5); p.z = e[1]+(i ? .4 : -.4); p.y = Math.max(W.H(p.x, p.z), s.pz.b ? -9 : W.jetty.top); } else { p.x = q.x+Math.cos(q.ry)*(i ? 1.7 : -1.7); p.z = q.z-Math.sin(q.ry)*(i ? 1.7 : -1.7); p.y = s.pz.lv-.5; } p.vx = p.vy = p.vz = 0; p.g = home; return; } const f = q.back ? -.78 : .78; p.x = q.x+Math.sin(q.ry)*f; p.z = q.z+Math.cos(q.ry)*f; p.y = Math.max(W.H(p.x,p.z), q.y ? seatY(W, q) : -99); p.yaw = q.ry; p.vx = p.vy = p.vz = 0; p.g = true; }; up(s.p[n]); if (s.link) { up(s.p[1-n]); link(s, s.link.leader); } }
 function release(s) { if (s.link) { s.link = null; s.cool = 25; } }
-const GO = /^go:(world:[0-2]|classic:[0-4])$/;
+const GO = /^go:(world:[0-3]|classic:[0-4])$/;
 // requests: hand, hug, five, lead (swap who leads), go:<world or classic level>
 function act(s, n, what) {
   const p = s.p[n], o = s.p[1-n], W = WORLDS[s.w]; if (typeof what !== 'string' || what.length > 24) return;
   if (what === 'fish') { const q = water(s, n); if (!q || s.duo) return; if (s.link) release(s); if (p.sit < 0) p.yaw = turn(q.a); p.vx = p.vz = 0; p.fs = {st:0, t:130+hash(s.time, n)*240|0, x:q.x, y:q.y, z:q.z, q:q.q, k:-1, cm:0, miss:0}; return; }
   if (what === 'unfish') { p.fs = null; return; }
+  if (what.startsWith('at:')) { const N = NEST, k = what.slice(3), C = HOME.cabin, i = k.startsWith('slot') ? +k.slice(4) : -1, q = i >= 0 ? N.SLOTS[i] : null, t = k === 'farm' ? [N.FARM[0]-3.6,N.FARM[1]] : k === 'box' ? [N.BOX[0]-1.1,N.BOX[1]+.9] : k === 'den' ? [N.DEN[0]+1,N.DEN[1]+1.5] : k === 'stove' ? [C.x+N.STOVE[0]-1.1,C.z+N.STOVE[1]] : q ? (q[3] ? [C.x+q[1]*.6,C.z+q[2]*.6] : [q[1]*.88,q[2]*.88]) : null; if (s.w || !t || s.duo) return; release(s); const boxes = [...SCENE[0].boxes, ...dynamic(s)], e = [[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7],[1.2,1.2],[-1.2,-1.2],[1.6,0],[0,1.6]].map(d => [t[0]+d[0],t[1]+d[1]]).find(d => !blocked(W,boxes,d[0],d[1],W.H(d[0],d[1])+.1)) || W.start; Object.assign(p, {x:e[0], z:e[1], y:W.H(e[0],e[1])+.3, vx:0, vy:0, vz:0, g:false, sit:-1, fs:null, fl:0, sw:0}); return; }
   if (what === 'warp' || what === 'yard') { if (!W.fly || what === 'warp' && (!o.g || o.sw || o.sit >= 0)) return; release(s); const boxes = [...SCENE[s.w].boxes, ...dynamic(s)], spot = [0,.8,-.8,1.6,-1.6,2.4,-2.4,3.1].map(d => [o.x-Math.sin(o.yaw+d)*1.1, o.y+.4, o.z-Math.cos(o.yaw+d)*1.1]).find(q => !blocked(W, boxes, q[0], q[2], o.y) && Math.abs(ground(W, boxes, q[0], q[2], o.y+.3)-o.y) < .8) || [o.x, o.y+.4, o.z], a = what === 'warp' ? spot : [W.start[0]+(n ? .8 : -.8), W.H(...W.start)+.4, W.start[1]]; Object.assign(p, {x:a[0], y:Math.max(a[1], W.H(a[0],a[2])), z:a[2], vx:0, vy:0, vz:0, g:false, sit:-1, fs:null, fl:0, sw:0}); return; }
   if (what === 'release') return release(s);
   if (what.startsWith('em:')) { p.em = what.slice(3, 12); p.et = 150; return; }
@@ -277,7 +316,7 @@ function act(s, n, what) {
   if (what === 'stopduo') { if (s.duo?.long) s.duo = null; return; }
   const ok = what === 'lead' ? s.link && s.link.leader !== n : what.startsWith('go:') ? GO.test(what) : ASK.includes(what) && near(s) && free(p) && free(o) && !(what === 'hand' && s.link) && (!/^(sit2|sun|dance|pose)/.test(what) || p.g && o.g && !p.sw && !o.sw);
   if (ok && s.req && s.req.from !== n && s.req.kind === what) return act(s, n, 'yes');
-  if (ok && !s.req && !s.duo && s.cool <= 0) s.req = {from:n, kind:what, t:what.startsWith('go:') ? 900 : 480};
+  if (ok && !s.req && (!s.duo || what.startsWith('go:')) && s.cool <= 0) s.req = {from:n, kind:what, t:what.startsWith('go:') ? 900 : 480};
 }
 function respawn(s, p, n) { const W = WORLDS[s.w], [x, z] = W.checks[p.cp]; release(s); s.falls++; p.fs = null; if (W.fly) { Object.assign(p, {x:p.rx, y:p.ry+1.2, z:p.rz, vx:0, vy:0, vz:0, g:false, sit:-1, fl:0, sw:0}); return; } Object.assign(p, {x:x+(n ? .8 : -.8), z, vx:0, vy:0, vz:0, g:false, sit:-1}); p.y = W.H(p.x, p.z)+1.2; }
 
@@ -288,7 +327,7 @@ function step(s, inp) {
   for (const k of ['sun','moon','ice','star']) if (P[k] > 0) P[k]--;
   s.p.forEach((p, n) => { const i = inp[n]; if (p.cast > 0) p.cast--; if (p.et > 0) p.et--; if (p.fw > 0) p.fw--; if (p.fs) angling(s, p, n, i); else if (i.a && !p.pa && p.sit < 0 && !s.duo) { p.cast = 42; magic(s, W, p, n); } p.pa = !!i.a; if (p.sit >= 0 && (hyp(i.x || 0, i.z || 0) > .5 || i.j)) { stand(s, n); p.pj = true; } });
   if (P.sun > 0 && P.moon > 0) P.gate = true;
-  if (s.w === 2) goaStep(s, P);
+  if (s.w === 2) goaStep(s, P); if (s.w === 3) wedStep(s, P);
   const still = {x:0, z:0}, L0 = s.link;
   if (s.duo) { const [a, b] = s.p, D = s.duo, dx = b.x-a.x, dz = b.z-a.z, d = hyp(dx, dz) || 1, go = (p, x, z, k) => slide(W, sc, boxes, p, clamp((x-p.x)*k, -.09, .09), clamp((z-p.z)*k, -.09, .09));
     if (D.k === 'dance') { D.a += .019; const q = .39+.05*Math.sin(D.n*.05), x = Math.sin(D.a)*q, z = Math.cos(D.a)*q; go(a, D.x-x, D.z-z, .14); go(b, D.x+x, D.z+z, .14); a.yaw += turn(D.a-a.yaw)*.15; b.yaw += turn(D.a+Math.PI-b.yaw)*.15; }
@@ -308,11 +347,25 @@ function step(s, inp) {
   }
   s.p.forEach((p, n) => {
     const l = wetAt(W, p.x, p.z); if (p.y < W.floor || !W.fly && l && p.y < l.y-.55) respawn(s, p, n);
-    if (p.g) W.checks.forEach(([, z], i) => { if (i > p.cp && p.z <= z+1.2 && (i !== 1 || P.gate)) p.cp = i; });
+    if (p.g) W.checks.forEach(([, z], i) => { if (i > p.cp && p.z <= z+1.2 && (s.w !== 1 || i !== 1 || P.gate)) p.cp = i; });
     W.hearts.forEach(([x, z, air], i) => { if (s.h[i] || hyp(p.x-x, p.z-z) > 1.35) return; const y = heartY(s.w, i); if (Math.abs(p.y+.8-y) < 1.7) s.h[i] = 1; });
   });
   if (s.w === 1 && P.fire && s.p.every(p => p.sit >= 0 && p.sit < 100)) s.done = true;
   if (s.w === 2 && P.pearl && P.beam && P.bells && s.p.every(p => p.sit === 2 || p.sit === 3)) s.done = true;
+}
+// ---------- the wedding's three puzzles ----------
+const knows = (P, n) => P['n'+n] && P['n'+(n+2)], allNotes = P => P.n0 && P.n1 && P.n2 && P.n3, giftAt = P => { const [c, b] = GIFT[P.seq]; return BOXES9.findIndex(q => q.c === c && q.b === b); };
+function wedStep(s, P) {
+  s.p.forEach((p, n) => { if (hyp(p.x-WED.boards[n][0], p.z-WED.boards[n][1]) < 4.6) P['c'+n] = true; for (const i of [n, n+2]) if (hyp(p.x-WED.notes[i][0], p.z-WED.notes[i][1]) < 1.7) P['n'+i] = true; });
+  if (P.lt > 0 && --P.lt === 0 && P.lit%2) P.lit--;                                                  // a gold lantern waits for its lavender partner, then goes out
+  if (P.gt > 0 && --P.gt === 0) P.g0 = P.g1 = -1;
+  if (P.keep && !s.done && s.p.every(p => hyp(p.x-WED.arch[0], p.z-WED.arch[1]) < 2.3 && p.y > .6)) s.done = true;
+}
+function wedMagic(s, P, p, n) {
+  const best = (l, d) => { let k = -1; l.forEach((q, i) => { const e = hyp(p.x-(q.x ?? q[0]), p.z-(q.z ?? q[1])); if (e < d) { d = e; k = i; } }); return k; };
+  if (!P.deco) { const i = best(WED.stands, 2.9); if (i >= 0 && i%2 === n) { P['d'+i] = P['d'+i]%4+1; if (DECO[P.seq].every((v, k) => P['d'+k] === v)) P.deco = true; } return; }
+  if (!P.path) { const i = best(LAMPS6, 2.9); if (i === P.lit && i%2 === n) { P.lit++; P.lt = 1200; if (P.lit === 6) { P.path = true; P.lt = 0; } } return; }
+  if (!P.keep && allNotes(P)) { const i = best(BOXES9, 1.9); if (i < 0) return; P['g'+n] = i; P.gt = 1200; if (P.g0 === P.g1) { if (i === giftAt(P)) P.keep = true; else { P.miss++; P.mb = i; } P.g0 = P.g1 = -1; P.gt = 0; } }
 }
 function goaStep(s, P) {
   if (P.low > 0) P.low--; const want = P.low > 0 && !P.pearl || P.low > 700 ? -2.6 : 0; P.lv += clamp(want-P.lv, -.0075, .0075);
@@ -330,15 +383,31 @@ function goaStep(s, P) {
 const heartY = (w, i) => { const [x, z, air, at] = WORLDS[w].hearts[i]; return at != null ? at : air ? (x ? 11.4 : 1.9) : Math.max(-.1, w === 0 && i === 2 ? .4 : WORLDS[w].H(x, z))+.95; };
 function magic(s, W, p, n) {
   const at = (q, d = 3.2) => q && hyp(p.x-q[0], p.z-q[1]) < d, P = s.pz;
+  if (s.w === 3) return wedMagic(s, P, p, n);
   if (s.w === 2) { const on = P.lv < -1.8; if (n === 1 && at(W.shell)) P.low = Math.max(P.low, 1900); if (n === 0 && on && p.y < 0 && at(PEARL) && !P.pearl) { P.pearl = true; P.low = 900; }
     if (!P.bells && at(W.chimes[n], 4)) { if (SEQ[P.seq][P.note] === n) { P.note++; P.nt = 420; if (P.note === 6) { P.bells = true; P.nt = 0; } } else { P.note = SEQ[P.seq][0] === n ? 1 : 0; P.nt = P.note ? 420 : 0; P.bad++; } } return; }
   if (n === 0) { if (at(W.sun)) P.sun = 1500; if (at(W.brazier, 3.6)) P.lake = true; if (at(W.fire, 4.2)) P.fire = true; }
   else { if (at(W.moon)) P.moon = 1500; if (at(W.iceStone, 3.6)) P.ice = 960; if (at(W.star, 4)) P.star = 1200; }
 }
-function hint(s) {
+const NAME = ['Austin','Saili'], FLOWER = ['','marigold','rose','jasmine','lotus'], BOXC = ['rose','blue','cream'], RIB = ['gold','green','violet'];
+function wedNote(P, n, i) { const v = GIFT[P.seq][n], o = [0,1,2].filter(k => k !== v)[i >> 1]; return n ? `not the ${RIB[o]} ribbon` : `not a ${BOXC[o]} box`; }   // each note rules one thing out
+function wedHint(s, me) {
+  const P = s.pz, W = WED, p = s.p[me], o = 1-me, near = (q, d) => hyp(p.x-(q.x ?? q[0]), p.z-(q.z ?? q[1])) < d, D = DECO[P.seq];
+  if (!P.deco) { if (near(W.boards[me], 5)) return `Your painting: ${NAME[o]}’s stand by the gate wears ${FLOWER[D[o]]}, by the stage ${FLOWER[D[o+2]]}`; if (near(W.boards[o], 5)) return `This painting only shows itself to ${NAME[o]}`;
+    const i = W.stands.findIndex(q => near(q, 3.2)); if (i >= 0) return i%2 === me ? `Magic changes the flowers. ${NAME[o]}’s painting shows which belong here` : `This stand answers to ${NAME[o]}’s magic`;
+    return P.c0 && P.c1 ? `Tell each other what you saw. ${NAME[me]} dresses the two ${me ? 'eastern' : 'western'} stands` : P['c'+me] ? `${NAME[o]} still has to find the painting in the ${me ? 'western' : 'eastern'} garden` : `Find your painting in the ${me ? 'eastern' : 'western'} garden`; }
+  if (!P.path) { const n = P.lit%2; return near([-11.5,-21], 21) || P.lit ? P.lit%2 ? 'Saili: light the lavender lantern before the gold one fades' : `Austin: light the ${P.lit ? 'next ' : 'first '}gold lantern` : 'Lanterns wait on the walk west of the stage'; }
+  if (!P.keep) { const mine = [me, me+2].filter(i => P['n'+i]).map(i => wedNote(P, me, i)), got = [0,1,2,3].filter(i => P['n'+i]).length, isle = near(ISLE, 8.6);
+    if (got < 4) return mine.length < 2 ? `${isle ? 'The gifts stay shut until all four notes are found. ' : ''}${mine.length ? 'Your note says '+mine[0]+'. One' : 'Two'} more ${me ? 'lavender' : 'gold'} note${mine.length ? '' : 's'} for you` : `Your notes: ${mine.join(', ')}. ${NAME[o]} is still looking`;
+    if (isle) { const b = BOXES9.find(q => near(q, 1.9)); if (P['g'+me] >= 0) return `You chose. Now ${NAME[o]} must choose the same gift`; return b ? `A ${BOXC[b.c]} box with a ${RIB[b.b]} ribbon. Your notes: ${mine.join(', ')}` : `Your notes: ${mine.join(', ')}. Agree on one gift and both use magic`; }
+    return `Your notes: ${mine.join(', ')}. Cross the lotus leaves to the gifts`; }
+  return s.p.some(q => hyp(q.x-W.arch[0], q.z-W.arch[1]) < 8) ? 'Stand together beneath the arch' : 'You found it. Bring it home to the arch on the stage';
+}
+function hint(s, me = 0) {
   const [a, b] = s.p, P = s.pz, S = Math.max(a.z, b.z), N = Math.min(a.z, b.z);
   if (s.w === 0) return '';
   if (s.done) return '';
+  if (s.w === 3) return wedHint(s, me);
   if (s.w === 2) { const at = (q, d) => s.p.some(p => hyp(p.x-q[0], p.z-q[1]) < d), W = GOA, n = P.pearl+P.beam+P.bells;
     if (!P.pearl && P.low > 0 && P.lv < -.4) return 'Austin: run out over the wet sand and light the sunken pearl'; if (!P.pearl && at(W.shell, 7)) return 'Saili: use magic at the moon shell to pull the tide out';
     if (!P.bells && s.p.some(p => W.chimes.some(q => hyp(p.x-q[0], p.z-q[1]) < 9))) return P.note ? `${['Austin','Saili'][SEQ[P.seq][P.note]]} plays next` : 'Play the lanterns’ tune: gold for Austin, lavender for Saili';
@@ -354,6 +423,6 @@ function hint(s) {
   if (!P.fire) return 'Austin: light the campfire';
   return 'Sit by the fire together';
 }
-return {SUN, GO, ASK, blocked, SEQ, GOA, COVE, SLOT, HEAD, ISLET, PEARL, shore, boatAt, seatAt, FISH, water, riverD, rim2, homeSeat:seatY, LEVEL, PEAK, TRAIL, RIVER, LAKE2, BRIDGE, RAMP, seg, WORLDS, SCENE, STAR_STEPS, GORGE, LAKE, rim, create, step, act, release, near, hint, heartY, clamp, sm, turn, rng};
+return {dynamic, WED, POND, ISLE, TERR, DECO, GIFT, LAMPS6, LEAVES, BOXES9, KEEP, FLOWER, giftAt, allNotes, wedNote, SUN, GO, ASK, blocked, SEQ, GOA, COVE, SLOT, HEAD, ISLET, PEARL, shore, boatAt, seatAt, FISH, water, riverD, rim2, homeSeat:seatY, LEVEL, PEAK, TRAIL, RIVER, LAKE2, BRIDGE, RAMP, seg, WORLDS, SCENE, STAR_STEPS, GORGE, LAKE, rim, create, step, act, release, near, hint, heartY, clamp, sm, turn, rng};
 })();
 if (typeof module !== 'undefined') module.exports = Sim;

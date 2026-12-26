@@ -1,5 +1,29 @@
 # Progress
 
+## Version 7: Our home
+- Farm: nine beds, 12 crops that grow in real time (15 minutes to a day), watering speeds them up, nothing ever withers
+- Kitchen in the cabin: 15 recipes found by trying ingredients, three gentle steps, cooked in turns when both are online
+- Love mailbox: letters with flowers or meals, read receipts
+- Pet: kitten, puppy, bunny, fox cub or red panda; feed, fetch, cuddle; always happy
+- Daily surprise: a heart, a magical seed or one of 20 treasures, same place on both phones
+- Decorating: 22 pieces of furniture, 16 places, string lights, cabin roofs
+- Journal: moments, pictures, meals, letters, fish, finds
+- Seasons: six looks that follow the calendar, plus birthday and anniversary looks on days you enter
+- Fish go to the pantry and to one shared fish journal
+- One home on two phones: linked by consent on both, combined without losing anything, kept in step while apart
+- No streaks, no penalties
+
+## Version 6: The Wedding Mystery in 3D
+- New world: palace garden at dusk with a gate, courtyard and rangoli, stage and mandap, lantern walk, lotus pond with a pavilion, terrace, 16 hearts
+- Puzzle 1, Missing Decorations: each player's painting shows only them how to dress the other's flower stands
+- Puzzle 2, Lantern Pathway: gold and lavender lanterns lit in turns raise a path of lotus leaves
+- Puzzle 3, Hidden Keepsake: four notes, two for each player, leave exactly one of nine gifts; both must choose it
+- Ending under the arch: lights, petals, music, sky lanterns, Dance and Picture buttons, memory "A Celebration of Us"
+- Four versions of the puzzles, chosen at random; progress is saved between visits
+- Keepsakes in the Sanctuary for each finished world: mountain lantern, seashell, wedding arch
+- Fixed: travelling was blocked while dancing
+- Both phones need this version to play together
+
 ## Version 5: reliability, saves, camera
 - Room survives a refresh on either phone. The host returns to the same world, with puzzles as they were, and the guest rejoins by itself
 - Reconnects for up to 10 minutes, with a Stop trying button; clear status dot; Connection details panel
@@ -32,22 +56,23 @@
 - Sit hand in hand, softer campfire and wind, fewer trees, less work per frame
 
 ## Tested
-Automated rules (no browser): `node test3d.js`, `node testsave.js`.
+Automated rules (no browser): `node test3d.js`, `node testsave.js`, `node testhome.js` (includes 60 random histories on three phones combined in different orders).
 Automated Chromium, software graphics, desktop computer:
-- Himachal and Goa from start to finish by taps; flying, fishing, swimming, map; all five original levels open
+- Himachal, Goa and the Wedding from start to finish by taps; flying, fishing, swimming, map; all five original levels open
 - Camera, album after reload, saving a picture, settings, missing world file, lost graphics, damaged save, eight world changes without memory growth
-- Two browsers on one computer, direct route and a local stand-in for the backup relay with added delay: join, third player, refresh on either side, broken messages, hands both ways, dancing, travel, leaving, Goa and fishing together
+- Two browsers on one computer, direct route and a local stand-in for the backup relay with added delay: join, third player, refresh on either side, broken messages, hands both ways, dancing, travel, leaving, Goa, the whole Wedding and fishing together
 
 ## Not tested
+- Whether the real public relay services keep a sealed copy for days. Tested only with a local stand-in. Look at Our home > Shared with…: it says whether a service still held your copy
 - Real Android phones and iPhones with this version: frame rate, heat, touch feel, saving and sharing pictures
 - Two real phones on two real internet connections
 - The public relay services themselves with this version (HiveMQ is new here)
 
 ## Not built yet
-- 3D versions of the forest, the wedding and Mumbai (the original versions are playable)
+- 3D versions of the forest and Mumbai (the original versions are playable)
 - Kootus Café and Starbound Realm (portals are locked)
-- Letters, cabin decorating, anniversary event, weather and day/night in the home world
+- Day and night in the home world
 
 ## Files
-`sim.js` rules, `scene.js` artwork, `goa.js` the Goa world, `app.js` controls, screens and online play, `sound.js` audio, `relay.js` backup route, `save.js` saved progress, `album.js` pictures, `classic.html` with `game.js`, `art.js`, `ui.js` the original levels.
+`sim.js` rules, `scene.js` artwork, `goa.js` the Goa world, `wedding.js` the Wedding world, `home.js` rules of the shared home, `nest.js` its artwork, `homeui.js` its screens, `post.js` the sealed post office, `app.js` controls, screens and online play, `sound.js` audio, `relay.js` backup route, `save.js` saved progress, `album.js` pictures, `classic.html` with `game.js`, `art.js`, `ui.js` the original levels.
 To replace a character model, change `makeChar` and `poseChar` in `scene.js`.

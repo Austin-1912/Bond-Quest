@@ -70,5 +70,5 @@ function join(code, role, {onReady = () => {}, onLink}) {
   secrets(code).then(q => { if (over) return; sec = q; lines = BROKERS().map(wire); if (!host) knock = setInterval(() => lines.forEach(l => l.up && post(l, {a:'hi', s:sid})), 900); });
   return {get up() { return lines.filter(l => l.up).length; }, end() { if (over) return; [...links.values()].forEach(l => l.close()); over = true; clearInterval(knock); clearInterval(watch); document.removeEventListener('visibilitychange', wake); const all = lines; setTimeout(() => all.forEach(l => l.end()), 250); }};
 }
-return {join, id:rnd};
+return {join, id:rnd, packet, brokers:BROKERS};
 })();
