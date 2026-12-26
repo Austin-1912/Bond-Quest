@@ -227,27 +227,33 @@ const inBox = (b, x, z, pad) => { if (b.disc) return hyp(x-b.x, z-b.z) < b.disc+
 function ground(W, boxes, x, z, y) { let g = W.H(x, z); for (const b of boxes) { const t = b.y+b.h; if (t > g && t <= y+.48 && inBox(b, x, z, .12)) g = t; } return g; }
 const wetAt = (W, x, z) => W.water.find(l => hyp((x-l.x)/l.rx, (z-l.z)/l.rz) < 1);
 
+const DEEP = .42, PUSH = .17; // landing on something you cannot stand on slides you off it, instead of throwing you
 function slide(W, sc, boxes, p, dx, dz) { // move over the ground, along steep slopes and round obstacles
   const d = hyp(dx, dz); if (d > 1e-6) {
     const ok = (x, z) => W.H(x, z) <= p.y+1.25*hyp(x-p.x, z-p.z)+.03; let nx = p.x+dx, nz = p.z+dz;
     if (!ok(nx, nz)) { const e = .15, gx = W.H(nx+e, nz)-W.H(nx-e, nz), gz = W.H(nx, nz+e)-W.H(nx, nz-e), l = gx*gx+gz*gz || 1, k = (dx*gx+dz*gz)/l; nx = p.x+dx-gx*k; nz = p.z+dz-gz*k; if (!ok(nx, nz)) { nx = p.x; nz = p.z; } }
     p.x = nx; p.z = nz;
   }
-  for (const list of [sc.trees, sc.rocks]) for (const c of list) { const ax = p.x-c.x, az = p.z-c.z, m = c.r+R; if (ax > m || ax < -m || az > m || az < -m) continue; const q = hyp(ax, az); if (q < m && p.y < W.H(c.x, c.z)+c.top) { const k = m/(q || 1); p.x = c.x+(q ? ax : 1)*k; p.z = c.z+az*k; } }
-  for (const b of boxes) { if (b.bond || p.y >= b.y+b.h-.46 || p.y+1.5 < b.y) continue; const l = inBox(b, p.x, p.z, R); if (!l) continue; let [lx, lz, c, q] = l; if (b.disc) { const d = hyp(lx, lz) || 1, m = (b.disc+R)/d; p.x = b.x+lx*m; p.z = b.z+lz*m; continue; } const ox = b.hx+R-Math.abs(lx), oz = b.hz+R-Math.abs(lz); if (ox < oz) lx = Math.sign(lx || 1)*(b.hx+R); else lz = Math.sign(lz || 1)*(b.hz+R); p.x = b.x+lx*c+lz*q; p.z = b.z-lx*q+lz*c; }
+  for (const list of [sc.trees, sc.rocks]) for (const c of list) { const ax = p.x-c.x, az = p.z-c.z, m = c.r+R; if (ax > m || ax < -m || az > m || az < -m) continue; const q = hyp(ax, az); const top = W.H(c.x, c.z)+c.top; if (q < m && p.y < top) { if (m-q > DEEP) { if (p.y > top-.6) { p.y = top-.01; p.vy = Math.max(0, p.vy); } p.x += (q ? ax/q : 1)*PUSH; p.z += az/(q || 1)*PUSH; continue; } const k = m/(q || 1); p.x = c.x+(q ? ax : 1)*k; p.z = c.z+az*k; } }
+  for (const b of boxes) { if (b.bond || p.y >= b.y+b.h-.46 || p.y+1.5 < b.y) continue; const l = inBox(b, p.x, p.z, R); if (!l) continue; let [lx, lz, c, q] = l; const deep = b.disc ? b.disc+R-hyp(lx, lz) : Math.min(b.hx+R-Math.abs(lx), b.hz+R-Math.abs(lz));
+    if (deep > DEEP && p.y+1.5-b.y < .5 && b.y-1.5 > W.H(p.x, p.z)-.05) { p.y = b.y-1.501; p.vy = Math.min(0, p.vy); continue; } // bumped your head
+    if (b.disc) { const d = hyp(lx, lz) || 1, m = (deep > DEEP ? d+PUSH : b.disc+R)/d; p.x = b.x+lx*m; p.z = b.z+lz*m; continue; } const ox = b.hx+R-Math.abs(lx), oz = b.hz+R-Math.abs(lz); if (ox < oz) lx = Math.sign(lx || 1)*(ox > DEEP ? Math.abs(lx)+PUSH : b.hx+R); else lz = Math.sign(lz || 1)*(oz > DEEP ? Math.abs(lz)+PUSH : b.hz+R); p.x = b.x+lx*c+lz*q; p.z = b.z-lx*q+lz*c; }
 }
+// Too steep to stand on: slide down it, never faster than SKID. Wedged in a corner for a moment, you find your feet and can jump out.
+const SKID = 9; function skid(p, gx, gz) { const l = hyp(gx, gz), q = p.wd || [p.x, p.z, 0]; p.vx -= gx/l*24*DT; p.vz -= gz/l*24*DT; p.vy = -3; const v = hyp(p.vx, p.vz); if (v > SKID) { p.vx *= SKID/v; p.vz *= SKID/v; }
+  if (hyp(p.x-q[0], p.z-q[1]) > .25) p.wd = [p.x, p.z, 0]; else { p.wd = [q[0], q[1], q[2]+1]; if (q[2] > 30) { p.g = true; p.coy = 7; p.vy = 0; p.vx *= .5; p.vz *= .5; p.gl = 1.3; } } }
 function fall(W, boxes, p, hold) {
   if (p.vy < 0 && hold && !p.g && p.gl > 0) { p.gl -= DT; p.vy = Math.max(p.vy, -2)+(-2-Math.max(p.vy, -2))*.12; } else p.vy = Math.max(-24, p.vy-GRAV*DT*(p.vy > 0 && !hold ? 2 : 1));
   const was = p.y; p.y += p.vy*DT; const g = ground(W, boxes, p.x, p.z, Math.max(was, p.y)), stick = p.g && p.vy <= 0 ? .34 : 0;
   if (p.vy <= 0 && p.y <= g+stick) { const e = .2, gx = (W.H(p.x+e,p.z)-W.H(p.x-e,p.z))/(2*e), gz = (W.H(p.x,p.z+e)-W.H(p.x,p.z-e))/(2*e), steep = hyp(gx, gz) > 1.45 && g <= W.H(p.x, p.z)+.01;
-    p.y = g; p.vy = 0; if (steep) { p.g = false; p.coy = 0; const l = hyp(gx, gz); p.vx -= gx/l*24*DT; p.vz -= gz/l*24*DT; p.vy = -3; } else { p.g = true; p.coy = 7; p.gl = 1.3; } }
+    p.y = g; p.vy = 0; if (steep) { p.g = false; p.coy = 0; skid(p, gx, gz); } else { p.g = true; p.coy = 7; p.gl = 1.3; p.wd = 0; } }
   else { p.g = false; p.coy--; const h = W.H(p.x, p.z); if (p.y < h) p.y = h; }
 }
 // In the home world you can glide for as long as you hold jump, flap by tapping it in the air, ride winds and swim.
 function onRoad(W, p) { let best = null; for (const L of W.roads) for (let i=1;i<L.length;i++) { const a = L[i-1], b = L[i], dx = b[0]-a[0], dy = b[1]-a[1], dz = b[2]-a[2], l2 = dx*dx+dy*dy+dz*dz, t = ((p.x-a[0])*dx+(p.y+1-a[1])*dy+(p.z-a[2])*dz)/l2; if (t < -.02 || t > 1 || t > .97 && i === L.length-1) continue; const ox = a[0]+dx*t-p.x, oy = a[1]+dy*t-p.y-1, oz = a[2]+dz*t-p.z, d = Math.hypot(ox,oy,oz); if (d < 5 && (!best || d < best.d)) { const l = Math.sqrt(l2); best = {d, x:dx/l, y:dy/l, z:dz/l, ox, oy, oz}; } } return best; }
 function soar(W, boxes, p, hold, lv = W.level) {
   const bed = W.H(p.x, p.z), was = p.y; p.rd = 0; if (p.fp > 0) p.fp--;
-  if (bed < lv-.92 && p.y < lv-.62 && p.vy < 2 && (W.id === 2 || hyp(p.x, p.z) < rim2(Math.atan2(p.z, p.x)))) { if (!p.sw) p.vy *= .3; p.sw = 1; p.fl = 0; p.vy += ((lv-.86-p.y)*26-p.vy*7)*DT; p.y += p.vy*DT; p.g = true; p.coy = 7; p.wg = Math.min(4, p.wg+DT*3); if (W.id === 2) { const r = hyp(p.x, p.z); if (r > 100) slide(W, SCENE[2], boxes, p, -p.x/r*4*DT, -p.z/r*4*DT); return; } let bd = 9, bx = 0, bz = 0; for (let i=1;i<RIVER.length;i++) { const [d] = seg(p.x,p.z,RIVER[i-1],RIVER[i]); if (d < bd) { bd = d; bx = RIVER[i][0]-RIVER[i-1][0]; bz = RIVER[i][1]-RIVER[i-1][1]; } } if (bd < 5 && hyp(p.x-LAKE2[0],p.z-LAKE2[1]) > 18) { const l = hyp(bx,bz); slide(W, SCENE[W.id], boxes, p, bx/l*.9*DT, bz/l*.9*DT); } return; }
+  if (bed < lv-.92 && p.y < lv-.62 && p.vy < 2 && (W.id === 2 || hyp(p.x, p.z) < rim2(Math.atan2(p.z, p.x)))) { if (!p.sw) p.vy *= .3; p.sw = 1; p.fl = 0; p.vy += ((lv-.86-p.y)*26-p.vy*7)*DT; p.y = Math.max(bed, p.y+p.vy*DT); p.g = true; p.coy = 7; p.wg = Math.min(4, p.wg+DT*3); if (W.id === 2) { const r = hyp(p.x, p.z); if (r > 100) slide(W, SCENE[2], boxes, p, -p.x/r*4*DT, -p.z/r*4*DT); return; } let bd = 9, bx = 0, bz = 0; for (let i=1;i<RIVER.length;i++) { const [d] = seg(p.x,p.z,RIVER[i-1],RIVER[i]); if (d < bd) { bd = d; bx = RIVER[i][0]-RIVER[i-1][0]; bz = RIVER[i][1]-RIVER[i-1][1]; } } if (bd < 5 && hyp(p.x-LAKE2[0],p.z-LAKE2[1]) > 18) { const l = hyp(bx,bz); slide(W, SCENE[W.id], boxes, p, bx/l*.9*DT, bz/l*.9*DT); } return; }
   p.sw = 0; const air = !p.g; if (air && hold && p.vy < 1.6) p.fl = 1; if (!hold || !air) p.fl = 0;
   if (p.fl) {
     const rd = onRoad(W, p), up = !rd && W.winds.find(w => hyp(w.x-p.x, w.z-p.z) < w.r && p.y < w.top+1 && p.y > W.H(w.x, w.z)-1);
@@ -259,7 +265,7 @@ function soar(W, boxes, p, hold, lv = W.level) {
   const r = hyp(p.x, p.z), e = W.edge(Math.atan2(p.z, p.x)); if (air && r > e+18) { p.vx -= p.x/r*22*DT; p.vz -= p.z/r*22*DT; }
   const g = ground(W, boxes, p.x, p.z, Math.max(was, p.y)), stick = p.g && p.vy <= 0 ? .34 : 0;
   if (p.vy <= 0 && p.y <= g+stick) { const q = .2, gx = (W.H(p.x+q,p.z)-W.H(p.x-q,p.z))/(2*q), gz = (W.H(p.x,p.z+q)-W.H(p.x,p.z-q))/(2*q), land = g <= bed+.01, steep = land && hyp(gx, gz) > 1.45; p.y = g; p.vy = 0; p.fl = 0;
-    if (steep) { p.g = false; p.coy = 0; const l = hyp(gx, gz); p.vx -= gx/l*24*DT; p.vz -= gz/l*24*DT; p.vy = -3; } else { p.g = true; p.coy = 7; p.wg = Math.min(4, p.wg+DT*5); if (r < e-5 && (!land || hyp(gx, gz) < .9)) { p.rx = p.x; p.ry = p.y; p.rz = p.z; } } }
+    if (steep) { p.g = false; p.coy = 0; skid(p, gx, gz); } else { p.g = true; p.coy = 7; p.wd = 0; p.wg = Math.min(4, p.wg+DT*5); if (r < e-5 && (!land || hyp(gx, gz) < .9)) { p.rx = p.x; p.ry = p.y; p.rz = p.z; } } }
   else { p.g = false; p.coy--; const h = W.H(p.x, p.z); if (p.y < h) p.y = h; }
 }
 function steer(p, i, W) { // acceleration, turning, jumping
@@ -325,7 +331,7 @@ function step(s, inp) {
   if (s.req && (--s.req.t <= 0 || !s.req.kind.startsWith('go:') && s.req.kind !== 'lead' && !near(s, 3.4) || s.req.kind === 'lead' && !s.link)) { s.req = null; s.cool = Math.max(s.cool, 90); }
   if (s.duo) { const D = s.duo; D.n++; if (D.k === 'flower' && D.t === 70) s.p[1-D.from].fw = 7200; if (--D.t <= 0 || D.long && D.n > 40 && inp.some(i => hyp(i.x || 0, i.z || 0) > .5 || i.j)) s.duo = null; }
   for (const k of ['sun','moon','ice','star']) if (P[k] > 0) P[k]--;
-  s.p.forEach((p, n) => { const i = inp[n]; if (p.cast > 0) p.cast--; if (p.et > 0) p.et--; if (p.fw > 0) p.fw--; if (p.fs) angling(s, p, n, i); else if (i.a && !p.pa && p.sit < 0 && !s.duo) { p.cast = 42; magic(s, W, p, n); } p.pa = !!i.a; if (p.sit >= 0 && (hyp(i.x || 0, i.z || 0) > .5 || i.j)) { stand(s, n); p.pj = true; } });
+  s.p.forEach((p, n) => { const i = inp[n]; if (p.cast > 0) p.cast--; if (p.et > 0) p.et--; if (p.fw > 0) p.fw--; if (p.fs) angling(s, p, n, i); else if (i.a && !p.pa && p.sit < 0 && !s.duo) { p.cast = 42; magic(s, W, p, n); } p.pa = !!i.a; if (p.sit < 0) p.sn = 0; else if (hyp(i.x || 0, i.z || 0) > .5 || i.j) { p.sn = (p.sn || 0)+.025; if (p.sn > .99) { stand(s, n); p.pj = true; } } else p.sn = 1; }); // sitting down while still pushing the stick keeps you seated until you let go, or push on for a moment
   if (P.sun > 0 && P.moon > 0) P.gate = true;
   if (s.w === 2) goaStep(s, P); if (s.w === 3) wedStep(s, P);
   const still = {x:0, z:0}, L0 = s.link;
@@ -342,7 +348,7 @@ function step(s, inp) {
       const K = L.tk, tx = a.x+rx*(.8-.62*K)-fx*(.2+.72*K)-p.x, tz = a.z+rz*(.8-.62*K)-fz*(.2+.72*K)-p.z, d = hyp(tx, tz), v = Math.min(d*12, W.fly ? 20 : RUN*1.75), wx = d ? tx/d*v : 0, wz = d ? tz/d*v : 0, e = 60*DT; p.vx += clamp(wx-p.vx, -e, e); p.vz += clamp(wz-p.vz, -e, e);
       if (L.jump && (p.g || p.coy > 0)) { p.vy = a.vy; p.g = false; p.coy = 0; } p.yaw = turn(p.yaw+clamp(turn(L.yaw-p.yaw), -9*DT, 9*DT)); p.sp = hyp(p.vx, p.vz); p.pj = !!inp[L.leader].j; p.buf = 0;
       slide(W, sc, boxes, p, p.vx*DT, p.vz*DT); if (W.fly && !a.g) { p.vy = a.vy+(a.y-p.y)*8; p.y += p.vy*DT; p.g = false; p.coy = 0; p.fl = a.fl; p.fp = a.fp; p.sw = 0; const g = ground(W, boxes, p.x, p.z, p.y); if (p.y < g) p.y = g; } else (W.fly ? soar : fall)(W, boxes, p, !!inp[L.leader].j, P.lv);
-      const gx = a.x-p.x, gz = a.z-p.z, g = hyp(gx, gz); L.tight = g > 1.32; if (g > 1.3) { const k = (g-1.3)/g; slide(W, sc, boxes, a, -gx*k, -gz*k); if (hyp(a.x-p.x, a.z-p.z) > 2.6 || Math.abs(a.y-p.y) > 2.6) release(s); }
+      const gx = a.x-p.x, gz = a.z-p.z, g = hyp(gx, gz); L.tight = g > 1.32; if (g > 1.3) { const k = Math.min(.4, g-1.3)/g; slide(W, sc, boxes, a, -gx*k, -gz*k); if (hyp(a.x-p.x, a.z-p.z) > 2.6 || Math.abs(a.y-p.y) > 2.6) release(s); }
     } else { const j = steer(p, s.duo || p.fs ? still : inp[n], W); if (L) L.jump = j; slide(W, sc, boxes, p, p.vx*DT, p.vz*DT); (W.fly ? soar : fall)(W, boxes, p, !!inp[n].j && !s.duo && !p.fs, P.lv); if (L && W.fly) p.wg = Math.min(4, p.wg+DT/4); }
   }
   s.p.forEach((p, n) => {

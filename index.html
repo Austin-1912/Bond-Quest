@@ -70,6 +70,9 @@ form{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}input[type=text]
 @media(orientation:portrait){#tip{top:calc(var(--t) + 104px);max-width:calc(100vw - 32px)}#ask{top:calc(var(--t) + 160px)}#gate{bottom:calc(var(--b) + 260px)}#bond{width:74px}#top{gap:6px}.ic{width:44px;height:44px}}
 @media(max-height:430px) and (orientation:landscape){#title{gap:7px}.tag{display:none}#ask{top:var(--t)}#gate{padding:10px 16px;gap:5px;max-width:min(400px,46vw)}}
 @media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation:none!important}#fade path{stroke-dasharray:none}}
+
+body:has(#wheel:not([hidden])) :is(#ctx,#tip,#tags){visibility:hidden}#wheel{background:#2a1a4ab0}#panel{color-scheme:light}.set{padding:5px 0}
+@media(max-width:340px){.set{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.set span{font-size:15px;line-height:1.2}#top{gap:4px}.ic{width:40px;height:40px}#bond{width:56px}}#pg{grid-auto-rows:max-content}
 </style></head><body>
 <canvas id="c" aria-label="3D game view"></canvas><div id="veil"></div>
 <div id="stick" aria-hidden="true"><i></i></div>
@@ -97,4 +100,4 @@ form{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}input[type=text]
 <div id="homeAsk" class="card" role="dialog" aria-live="polite" hidden></div><div id="shoot" hidden><button class="ic" id="shootX" aria-label="Leave the camera"></button><div id="poses"></div><div class="row"><button class="soft" id="cap" aria-pressed="true">Names and date</button><button id="snap" aria-label="Take the picture"></button></div></div><div id="flash"></div><section id="photo" hidden></section>
 <div id="fade" aria-live="polite"><svg viewBox="0 0 60 30" aria-hidden="true"><path d="M30 26C4 12 14-2 30 9"/><path d="M30 26C56 12 46-2 30 9"/></svg><b></b><span></span><small></small></div>
 <div id="old" hidden><div id="oldWait"><b></b><p></p></div><button class="soft" id="oldBack">Back to the Sanctuary</button></div>
-<script src="peerjs.min.js"></script><script>window.BQ_V=7</script><script src="three.min.js"></script><script src="relay.js?v=7"></script><script src="post.js?v=7"></script><script src="home.js?v=7"></script><script src="sim.js?v=7"></script><script src="scene.js?v=7"></script><script src="nest.js?v=7"></script><script src="save.js?v=7"></script><script src="album.js?v=7"></script><script src="sound.js?v=7"></script><script src="homeui.js?v=7"></script><script src="app.js?v=7"></script></body></html>
+<script src="peerjs.min.js"></script><script>window.BQ_V=8</script><script src="three.min.js"></script><script src="relay.js?v=8"></script><script src="post.js?v=8"></script><script src="home.js?v=8"></script><script src="sim.js?v=8"></script><script src="scene.js?v=8"></script><script src="nest.js?v=8"></script><script src="save.js?v=8"></script><script src="album.js?v=8"></script><script src="sound.js?v=8"></script><script src="homeui.js?v=8"></script><script src="app.js?v=8"></script></body></html>

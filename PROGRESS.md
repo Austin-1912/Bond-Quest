@@ -1,5 +1,16 @@
 # Progress
 
+## Version 8: bug fixes after the second play test
+- Legs stay joined to the body when running, flying and swimming, and kick in the water. The body now leans from the hips.
+- Held hands stay together while swimming, on slopes and on ledges.
+- Landing on a rock, or bumping your head under a bridge, jetty or roof, no longer throws you sideways.
+- Being wedged on a steep slope no longer builds up speed and launches you. After a moment you can jump out.
+- Pressing Sit while still pushing the stick keeps you seated.
+- The partner's name tag no longer freezes after leaving the Sanctuary or Goa.
+- You arrive in each world facing forward, and the camera stays out of portals and pillars.
+- Buttons no longer show through the action wheel. Settings rows no longer overlap. Unticked boxes look unticked.
+- Snow and petals shrink near the camera and stay out of the cabin.
+
 ## Version 7: Our home
 - Farm: nine beds, 12 crops that grow in real time (15 minutes to a day), watering speeds them up, nothing ever withers
 - Kitchen in the cabin: 15 recipes found by trying ingredients, three gentle steps, cooked in turns when both are online
