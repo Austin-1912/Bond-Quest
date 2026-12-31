@@ -1,5 +1,39 @@
 # Progress
 
+## Version 14: the first three effects made lighter, and step 4, particles
+- Lighter: the sky is drawn last, so only the visible part is painted; below High the sky's light leans the existing light instead of being worked out per pixel; the ground does one texture lookup per pixel instead of two; contact shadows reach 36 m instead of 52 m.
+- Particles: snowflakes in Himachal, tumbling petals at the wedding, splashes in Mumbai's rain, fireflies in the forest that circle you while you hold hands. One draw per world, moved by the graphics chip. Settings, Visual effects has the switch.
+
+## Version 13: visual effects, step 3
+- World skies: a painted sky with its own time of day for each world (Himachal alpine morning with an aurora once the fire is lit, Goa midday to golden sunset, wedding rose gold, Mumbai blue dusk, forest teal night; the Sanctuary keeps its seasons). Thin clouds and horizon haze.
+- The sky lights the scene through a light probe worked out from the painting, in place of the old two-colour light. No image is downloaded and nothing extra is drawn. Settings, Visual effects has the switch.
+
+## Version 12: visual effects, step 2
+- Natural ground: grass that varies, pebbles and ragged edges on paths, ripples in Goa's sand, drifts and glints in Himachal's snow, rock that is less flat. Two 256 pixel tiles are made once in code. No extra drawing. Settings, Visual effects has the switch; off gives back the earlier ground shader.
+- Mumbai keeps its own ground (paving, wet road, puddles).
+
+## Version 11: visual effects, step 1
+- Soft contact shadows (light ambient occlusion) under both characters, their boots, benches, trees, rocks, lamps, walls, furniture, keepsakes and the pet, in all six worlds. No extra pass over the scene. Settings, Visual effects has the switch.
+- The Sanctuary courtyard paving was drawn 13 cm above where you stand. It is level with your feet now.
+
+## Version 10: Moonlit Forest in 3D
+- A moonlit valley: old trees with little lit doors, glowing flowers and mushrooms, fireflies, a wading stream with a wooden bridge, a ravine with two waterfalls, a lake with an island, two hidden clearings.
+- Hidden Pathway: at each of three forks Saili's moonlight shows silver footprints that only she can see, and only Austin can wake the flower that opens the trail.
+- Two Bridges: Austin's sun bloom holds the bridge that Saili needs, and Saili's moonstone holds the one that Austin needs.
+- Sun and Moon Crystals: two lenses sweep over three crystals. Both lights must reach the same crystal.
+- Ending: the old tree lights up when you stand under it hand in hand. Memory "Where Our Adventure Began", 16 hearts, bouncing mushrooms and a glowing flower in the Sanctuary.
+- Four versions of the puzzles, saved between visits. The original side-scrolling forest still opens from the same portal.
+
+## Version 9: Mumbai Meri Jaan in 3D
+- A rainy evening in one compact town: railway station with a local train, a street with a downpour, a food lane, a cafe front, Marine Drive, a viewpoint pier and the bay with its city.
+- Weather: clear evening, downpour, gentle rain, rain stopping. Streets get wet and mirror the nearest lamps. Rain is moved by the graphics chip.
+- Shared Umbrella: Austin finds the handle, Saili the canopy. The street only opens to the two of you together.
+- Street-Food Adventure: each card shows half of the order, and the reader cannot fetch it. Then both cook at the counter.
+- City Lights: three pairs of switches, from the far ends of Marine Drive to the middle.
+- Ending on the sea wall, the memory "Mumbai After Dark", 16 hearts, and a waterfront lamp in the Sanctuary.
+- Himachal: walking slowly off the ice no longer leaves you stuck at the edge of the lake island. Stone steps lead up on both sides.
+- The original side-scrolling Mumbai level still opens from the same portal.
+
 ## Version 8: bug fixes after the second play test
 - Legs stay joined to the body when running, flying and swimming, and kick in the water. The body now leans from the hips.
 - Held hands stay together while swimming, on slopes and on ledges.
@@ -31,7 +65,7 @@
 - Puzzle 3, Hidden Keepsake: four notes, two for each player, leave exactly one of nine gifts; both must choose it
 - Ending under the arch: lights, petals, music, sky lanterns, Dance and Picture buttons, memory "A Celebration of Us"
 - Four versions of the puzzles, chosen at random; progress is saved between visits
-- Keepsakes in the Sanctuary for each finished world: mountain lantern, seashell, wedding arch
+- Keepsakes in the Sanctuary for each finished world: mountain lantern, seashell, wedding arch, waterfront lamp
 - Fixed: travelling was blocked while dancing
 - Both phones need this version to play together
 
@@ -80,10 +114,9 @@ Automated Chromium, software graphics, desktop computer:
 - The public relay services themselves with this version (HiveMQ is new here)
 
 ## Not built yet
-- 3D versions of the forest and Mumbai (the original versions are playable)
 - Kootus Café and Starbound Realm (portals are locked)
 - Day and night in the home world
 
 ## Files
-`sim.js` rules, `scene.js` artwork, `goa.js` the Goa world, `wedding.js` the Wedding world, `home.js` rules of the shared home, `nest.js` its artwork, `homeui.js` its screens, `post.js` the sealed post office, `app.js` controls, screens and online play, `sound.js` audio, `relay.js` backup route, `save.js` saved progress, `album.js` pictures, `classic.html` with `game.js`, `art.js`, `ui.js` the original levels.
+`sim.js` rules, `scene.js` artwork, `goa.js` the Goa world, `wedding.js` the Wedding world, `mumbai.js` the Mumbai world, `forest.js` the Forest world, `fx.js` the visual effects with their switches, `home.js` rules of the shared home, `nest.js` its artwork, `homeui.js` its screens, `post.js` the sealed post office, `app.js` controls, screens and online play, `sound.js` audio, `relay.js` backup route, `save.js` saved progress, `album.js` pictures, `classic.html` with `game.js`, `art.js`, `ui.js` the original levels.
 To replace a character model, change `makeChar` and `poseChar` in `scene.js`.

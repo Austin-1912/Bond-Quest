@@ -42,11 +42,11 @@ function yardH(x, z) {
 }
 const portal = (id, name, line, open, a, alt = '') => { const x = Math.cos(a)*13.2, z = -27+Math.sin(a)*13.2; return {id, name, line, open, alt, x, z, ry:Math.atan2(-x, -27-z)}; };
 const PORTALS = [
-  portal('forest','Moonlit Forest','The glowing woods where your story began.','classic:0',Math.PI*1.03),
+  portal('forest','Moonlit Forest','The glowing woods where your story began.','world:5',Math.PI*1.03,'classic:0'),
   portal('himachal','Himachal Hideaway','Snow, pines and a campfire under the stars.','world:1',Math.PI*1.19,'classic:1'),
   portal('goa','Goa Getaway','Tides, rooftops and one perfect sunset.','world:2',Math.PI*1.345,'classic:2'),
   portal('wedding','The Wedding Mystery','A garden, a blackout and a missing keepsake.','world:3',Math.PI*1.5,'classic:3'),
-  portal('mumbai','Mumbai Meri Jaan','The local train, taxis and Marine Drive.','classic:4',Math.PI*1.655),
+  portal('mumbai','Mumbai Meri Jaan','Rain, street food and the lights of Marine Drive.','world:4',Math.PI*1.655,'classic:4'),
   portal('cafe','Kootus Café','Still asleep. This world is not built yet.','',Math.PI*1.81),
   portal('star','The Starbound Realm','Still asleep. This world is not built yet.','',Math.PI*1.97),
 ];
@@ -136,10 +136,49 @@ const WED = {
   lamps:[[-4,31],[4,31],[-15.5,14],[15.5,14],[-24,8],[24,8],[-20,24],[20,24],[20,-14],[-4,-29]], poles:[0,1,2,3,4,5,6,7].map(i => { const a = i/8*TAU+TAU/16; return [Math.cos(a)*17.2, 3+Math.sin(a)*17.2]; }),
   tables:[[-19.5,-3],[20,-4],[-23,29.5],[22.5,29.5]], hedges:[[-31,18.6,5,.45],[-31,5.4,5,.45],[31,18.6,5,.45],[31,5.4,5,.45],[-11,30,4.2,.45],[11,30,4.2,.45],[9.5,-23.5,4.2,.45],[-6.6,-25,.45,3]],
 };
-const WORLDS = [HOME, HIM, GOA, WED];
+// ---------- Mumbai Meri Jaan: a rainy evening. The station is east, the food lane in the middle, Marine Drive and the sea are west ----------
+const coast = z => -20-.003*z*z, STREET = [17,24];                                                 // where the sea wall runs, and the street with the downpour
+function mumH(x, z) { const c = coast(z), road = (a, b) => sm(a-.15, a+.15, x)*(1-sm(b-.15, b+.15, x)); return -.12*(road(...STREET)+road(c+8, c+14))-5.5*sm(c-1, c-6, x); }
+const FOODS = ['pav','vada','chutney','sev','puri','chai'], ORDER = [[0,1,2,3,5],[4,1,2,3,5],[5,4,2,3,0],[5,0,2,1,3]], DISH = ['Vada pav and chai','Sev puri and chai','Chai and bhel','Chai and a monsoon pav'];
+const STALLS = [[2.5,-4],[8.5,-3.4],[14.2,-4],[2.5,-20],[8.5,-20.6],[14.2,-20]], SWZ = [38,22,8], SWITCH = SWZ.map(z => [[coast(z)+2.4,z],[coast(z)+2.4,-z]]);   // pairs of switches: Austin south, Saili north, each pair closer together
+const PIER = {x:-31.5, z:-31, end:-37.5, r:3.7, top:.42};
+const MUM = {
+  id:4, name:'Mumbai Meri Jaan', line:'The last train is in, and the clouds are rolling over the sea', H:mumH, start:[28.4,6], yaw:-Math.PI/2, floor:-3, near:true, checks:[[28.4,6]],
+  portals:[{id:'home', name:'Bond Sanctuary', line:'Back to your island.', open:'world:0', x:30.6, z:21.5, ry:-2.2}, {id:'home2', name:'Bond Sanctuary', line:'Back to your island.', open:'world:0', x:-9.6, z:0, ry:-Math.PI/2, after:true}],
+  water:[], fire:[8.4,-12], parts:[[28.6,37],[34.6,-34]], cafe:[7,15.5],
+  seats:[{x:-19.95,z:-.5,ry:-Math.PI/2,y:.62,back:true},{x:-19.95,z:.5,ry:-Math.PI/2,y:.62,back:true}, {x:PIER.end-1.2,z:PIER.z+.5,ry:-Math.PI/2,y:PIER.top+.42,bench:true},{x:PIER.end-1.2,z:PIER.z-.5,ry:-Math.PI/2,y:PIER.top+.42,bench:true},
+    {x:-15.6,z:15.5,ry:-Math.PI/2},{x:-15.6,z:14.5,ry:-Math.PI/2}, {x:-15.6,z:-14.5,ry:-Math.PI/2},{x:-15.6,z:-15.5,ry:-Math.PI/2}, {x:3.5,z:7.6,ry:Math.PI},{x:2.5,z:7.6,ry:Math.PI}, {x:11.5,z:7.6,ry:Math.PI},{x:10.5,z:7.6,ry:Math.PI}, {x:27,z:14.5,ry:-Math.PI/2},{x:27,z:13.5,ry:-Math.PI/2}, {x:34.2,z:-25.5,ry:Math.PI/2},{x:34.2,z:-24.5,ry:Math.PI/2}],
+  hearts:[[26,-6],[35.4,-41],[25.6,42],[20.5,-28],[20.5,30],[-1,-12],[15.6,-12],[8.5,-26.5],[7,24.6],[-1.4,38],[-1.6,-40],[-9,-24],[-9,26],[-24,-31,1,1.4],[-19.4,-1.4+20,1,1.6],[-24,41]],
+  lamps:[...[-42,-36,-30,-24,-18,-12,-5,5,12,18,24,30,36,42].map(z => [coast(z)+7.3,z]), [25.4,-12],[25.4,20],[25.4,34],[25.4,-32],[-2.2,2],[-2.2,-23],[15.8,2],[15.8,-24],[-2.2,26],[15.8,26]],
+  taxis:[[18.4,9,0],[22.6,-21,Math.PI],[-10.6,14,-.08],[-7.4,-17,.1],[-11.4,-34,.2]], bus:[22.4,31,0], blocks:[[6.5,35,8,8,17],[6.5,-37,8,8.5,20],[7,15.5,6.4,5.6,8]], station:[35.4,7,1.9,18.5],
+};
+// ---------- The Moonlit Forest: three forks, a ravine and a lake with an ancient tree. You walk north, from z = 55 to z = -63 ----------
+const LANES = [-8,0,8], FORKS = [33,16,-1], LANE = 7, HID = [[-22,20.5,4.2,2.7],[24.5,-35,4.2,2.7]], RAV = -21, ISLET5 = [0,-64], TRAILS = [[0,2,1],[2,0,1],[1,2,0],[2,1,0]];   // where the lanes run, where each fork begins, two hidden clearings, the ravine, the island
+function forH(x, z) {
+  const a = Math.abs(x), side = 14.5+5*sm(-26, -32, z)+9*sm(-40, -47, z), lane = Math.min(...LANES.map(q => Math.abs(x-q)));
+  let h = wob(x*1.1, z*1.1)*.34*sm(1.5, 6, a)*(1-sm(-10, -13, z)*(1-sm(-29.5, -33, z)));
+  h += (-.32-h)*(1-sm(.7, 2, Math.abs(z-46.5-1.3*Math.sin(x*.24))));                              // the little stream you can wade through
+  for (const f of FORKS) h += (3.3+.5*Math.sin(x*.9+f)-h)*sm(1.75, 2.75, lane)*sm(f+.4, f-.7, z)*(1-sm(f-LANE+.7, f-LANE-.4, z));   // banks between the trails
+  h += (-4.2-h)*sm(6.6, 5.2, Math.abs(z-RAV));                                                     // the ravine
+  h += (-3-h)*(1-sm(.86, 1, hyp(x/27, (z+63)/20.5))); h += (.2-h)*(1-sm(7.2, 9, hyp(x-ISLET5[0], z-ISLET5[1])));   // the lake and its island
+  h += (7.5-h)*sm(0, 4.6, a-side)*(z < -28 || z > -14 ? 1 : 1); h += Math.max(0, a-side-7)*.5+15*sm(60, 66, z)+15*sm(-84.5, -90, z);
+  for (const [hx, hz, R0, y] of HID) { if (x*hx > 0 && a < Math.abs(hx)+1 && h > y) h += (y-h)*(1-sm(2.6, 3.8, Math.abs(z-hz))); h += (y-h)*(1-sm(R0, R0+1.1, hyp(x-hx, z-hz))); }   // two clearings above the woods, open towards the path
+  return h;
+}
+const STONES = FORKS.map(f => [0,f+4.2]), BUDS = FORKS.map(f => LANES.map(x => [x-2.7,f+1.5])), BLOOM = [-13,-11.6], MSTONE = [11.6,-30.6], SPAN = [-11,11], LENS = [[-8,-37],[8,-37]], STARS3 = [[-11,3.6,-48],[0,5.2,-51],[11,3.6,-48]];
+const PADS = [0,1,2,3,4,5].map(i => [Math.sin(i*1.2)*.5,-43.4-i*2.3]), SHROOMS = [[-14.6,20.5],[18.6,-35],[11.5,51.5],[-10.5,7]];
+const FOR = {
+  id:5, name:'The Moonlit Forest', line:'The woods remember the night you met', H:forH, start:[0,55], floor:-12, near:true, checks:[[0,55]],
+  portals:[{id:'home', name:'Bond Sanctuary', line:'Back to your island.', open:'world:0', x:-8.5, z:56, ry:2}, {id:'home2', name:'Bond Sanctuary', line:'Back to your island.', open:'world:0', x:5, z:-59.6, ry:-.9, after:true}],
+  water:[{x:0,z:RAV,rx:60,rz:7.4,y:-2.3},{x:0,z:-63,rx:27,rz:20.5,y:-.35}], fire:[7.4,53.4], tree:[0,-67.4],
+  seats:[{x:-4.6,z:-62.4,ry:1.9},{x:-4.92,z:-61.45,ry:1.9}, {x:7.9,z:56,ry:Math.PI},{x:6.9,z:56,ry:Math.PI}, {x:-24,z:20,ry:Math.PI/2},{x:-24,z:21,ry:Math.PI/2}, {x:26.4,z:-35.5,ry:-Math.PI/2},{x:26.4,z:-34.5,ry:-Math.PI/2}, {x:-15.5,z:-39.4,ry:Math.PI+.5},{x:-14.62,z:-39.88,ry:Math.PI+.5}],
+  hearts:[[-11,50.5],[11,40],[-12,23.4],[12,20],[-21.5,22.6],[-12,4],[12,6.5],[-6,-12],[14,-11],[11,-21,1,1.25],[-11,-21,1,1.25],[-15,-32],[2,-83.6],[24.5,-37],[PADS[2][0],PADS[2][1],1,1.3],[5.4,-66]],
+  lamps:[[-3.4,50],[3.6,42.6],[-13,37.5],[13,24.5],[-13,12],[13,2],[4.5,-11.8],[-5,-30.4],[16.8,-39]], old:[[-13.2,44],[14,33.6],[13.6,12.6],[-14.2,-4.6],[14.6,-5.6],[-17.4,-28.6],[1.6,-30.2],[-8.6,60]],
+};
+const WORLDS = [HOME, HIM, GOA, WED, MUM, FOR];
 // where the boat is: b runs from 0 (jetty) to 1 (sunset islet)
 function boatAt(b) { const t = sm(0, 1, b), u = 1-t, [a, c, e] = GOA.boat, x = u*u*a[0]+2*u*t*c[0]+t*t*e[0], z = u*u*a[1]+2*u*t*c[1]+t*t*e[1], dx = u*(c[0]-a[0])+t*(e[0]-c[0]), dz = u*(c[1]-a[1])+t*(e[1]-c[1]); return {x, z, ry:Math.atan2(dx, dz)}; }
-const SUN = [Math.atan2(-.55,-.72), Math.atan2(-.78,-.42), -Math.PI/2, Math.atan2(-.82,-.5)];  // where the sun stands in each world
+const SUN = [Math.atan2(-.55,-.72), Math.atan2(-.78,-.42), -Math.PI/2, Math.atan2(-.82,-.5), -Math.PI/2, Math.atan2(-.28,-1)];  // where the sun stands in each world
 function seatAt(s, i) { if (i >= 100) { const g = s.rug || {x:s.p[i-100].x, z:s.p[i-100].z, y:s.p[i-100].y, ry:0}, k = s.rug ? (i-100 ? .46 : -.46)*(g.f || 1) : 0; return {x:g.x+Math.cos(g.ry)*k, z:g.z-Math.sin(g.ry)*k, y:g.y+.03, ry:g.ry}; } const q = WORLDS[s.w].seats[i]; if (q.boat == null) return q; const b = boatAt(s.pz.b), y = Math.max(s.pz.lv, goaH(b.x, b.z)-.1)+q.y; return {x:b.x+Math.cos(b.ry)*q.boat, z:b.z-Math.sin(b.ry)*q.boat, ry:b.ry, y, boat:true}; }
 
 // ---------- scenery that both the rules and the artwork need ----------
@@ -172,11 +211,25 @@ function scatter(W) {
     out.boxes.push({x:D.x, z:D.z, y:0, hx:D.hx, h:D.top, hz:D.hz, ry:0, k:'stage'}, {x:0, z:D.z+D.hz+.55, y:0, hx:3.4, h:.4, hz:.62, ry:0, k:'stage'}, {x:0, z:-19.5, y:D.top, hx:1.25, h:.44, hz:.42, ry:0, k:'low'}, {x:0, z:-20, y:D.top, hx:1.25, h:1.3, hz:.16, ry:0, k:'low'});
     for (const [x,z,hx,hz] of W.hedges) out.boxes.push({x, z, y:H(x,z)-.3, hx, h:1.5, hz, ry:0, k:'hedge'});
     for (const [x,z,hx,hz] of [[-43,-2,.4,50],[43,-2,.4,50],[0,46.5,44,.4],[0,-51,44,.4]]) out.boxes.push({x, z, y:-3, hx, h:12, hz, ry:0, k:'low'});
+  } else if (W.id === 4) {
+    const B = (x, z, hx, hz, h, k = 'block', y = -.3, ry = 0) => out.boxes.push({x, z, y, hx, h, hz, ry, k});
+    for (let z=-46;z<46;z+=4) { const a = z+2, d = (coast(z+4)-coast(z))/4; if (Math.abs(a-PIER.z) < 2.1) { for (const e of [-1.75,1.75]) B(coast(PIER.z+e)-.05,PIER.z+e*1.0,.35,.22,.8,'low'); continue; } B(coast(a),a,.35,2.05,.8,'low',-.3,Math.atan2(d,1)); }                 // the sea wall
+    B((coast(PIER.z)+PIER.end)/2+.4,PIER.z,(coast(PIER.z)-PIER.end)/2+.4,1.35,.5,'jetty',PIER.top-.5); out.boxes.push({x:PIER.end, z:PIER.z, y:PIER.top-.5, h:.5, hx:PIER.r, hz:PIER.r, ry:0, disc:PIER.r, k:'jetty'}); B(PIER.end-1.2,PIER.z,.28,1.05,.5,'low',PIER.top); B(PIER.end-.93,PIER.z,.07,1.05,1,'low',PIER.top);
+    for (const [x,z,hx,hz,h] of W.blocks) B(x,z,hx,hz,h); { const [x,z,hx,hz] = W.station; B(x,z,hx,hz,9); } B(37.4,0,.25,48,5,'low');                                    // town blocks, the station and the platform edge
+    for (const [x,z] of STALLS) B(x,z+(z > -12 ? .5 : -.5),1.35,.62,1.3,'low'); for (const [x,z,ry] of W.taxis) B(x,z,.9,2.05,1.55,'low',-.3,ry); B(W.bus[0],W.bus[1],1.25,4.3,3.2,'block');
+    for (const [x,z,hx,hz] of [[8,46.6,46,.6],[8,-46.6,46,.6]]) B(x,z,hx,hz,14,'low'); for (const z of [-45,45]) B(20.5,z,3.4,1.2,1.3,'low');
+  } else if (W.id === 5) {
+    const keep = [[0,55,6],[-8.5,56,4],[7.4,54,4.5],[0,46.5,3],...W.hearts.map(h => [h[0],h[1],2.2]),...W.lamps.map(h => [h[0],h[1],1.6]),...W.old.map(h => [h[0],h[1],3.2]),...SHROOMS.map(h => [h[0],h[1],2.4]),...HID.map(h => [h[0],h[1],h[2]+.8]),...STONES.map(h => [h[0],h[1],4]),...BUDS.flat().map(h => [h[0],h[1],2]),[BLOOM[0],BLOOM[1],4],[MSTONE[0],MSTONE[1],4],...LENS.map(h => [h[0],h[1],4]),...SPAN.flatMap(x => [[x,-12.5,3.4],[x,-29.5,3.4]]),[ISLET5[0],ISLET5[1],9.5]];
+    for (let i=0; i<9000 && out.trees.length<170; i++) { const x = (r()-.5)*84, z = 68-r()*166, y = H(x,z), a = Math.abs(x), wall = y > 2.6; if (y < -.05 || y > 13 || !clear(x,z,3,keep) || out.trees.some(t => hyp(t.x-x,t.z-z) < (wall ? 3.3 : 5.5))) continue; if (!wall && (a < 9 || r() < .8 || z < -10 && z > -32) || wall && hyp(H(x+.5,z)-y, H(x,z+.5)-y) > .8) continue; if (FORKS.some(f => z < f+.6 && z > f-LANE-.6) && Math.min(...LANES.map(q => Math.abs(x-q))) < 3.1) continue; out.trees.push({x, z, s:.95+r()*.75, k:r()*3|0, ry:r()*6, r:.42, top:8}); }
+    for (let i=0,n=0; i<900 && n<34; i++) { const x = (r()-.5)*40, z = 60-r()*140, y = H(x,z); if (y < -.2 || y > 2 || Math.abs(x) < 4 || !clear(x,z,3,keep) || FORKS.some(f => z < f+1.5 && z > f-LANE-1.5) || out.trees.some(t => hyp(t.x-x,t.z-z) < 2)) continue; const s = .35+r()*.75; out.rocks.push({x, z, s, ry:r()*6, r:s*.85, top:s*.75}); n++; }
+    for (const [x,z] of SHROOMS) out.boxes.push({x, z, y:H(x,z)-.3, h:.72, hx:.95, hz:.95, ry:0, disc:.95, k:'shroom'});
+    out.boxes.push({x:0, z:46.5, y:-.5, hx:1.6, h:.62, hz:2.7, ry:0, k:'plank'});
   } else {
     const keep = [[-25,33,5],[25,35,5],[0,-4,8],[4.4,14.4,4],[24,-26,3.4],[28,-32,5],[33,-27,6],[0,-67,8],[0,-37.5,5],[0,58,6],[-9,-69,3.4],[9.5,-70,3.4],[-37,41,3.6],[-33,49,5],[35,51,5],...W.hearts.map(h => [h[0],h[1],2])];
     for (let i=0; i<4000 && out.trees.length<112; i++) { const x = (r()-.5)*104, z = 64-r()*146, y = H(x,z); if (Math.abs(x) < 3.8 || y < .1 || y > 13 || !clear(x,z,3,keep) || out.trees.some(t => hyp(t.x-x,t.z-z) < 2.7)) continue; if (z < 24.5 && z > 15.5 || z < -36 && z > -60.5) continue; if (hyp(H(x+.5,z)-y, H(x,z+.5)-y) > .75) continue; out.trees.push({x, z, s:.8+r()*.85, k:r()*3|0, ry:r()*6, r:.4, top:8}); }
     for (let i=0; i<900 && out.rocks.length<40; i++) { const x = (r()-.5)*88, z = 62-r()*142, y = H(x,z); if (Math.abs(x) < 4 || y < .1 || y > 11 || !clear(x,z,3,keep) || z < 24 && z > 16 || z < -37 && z > -60) continue; const s = .4+r()*1.1; out.rocks.push({x, z, s, ry:r()*6, r:s*.85, top:s*.75}); }
     for (const [x,z,ry] of W.cabins) out.boxes.push({x, y:H(x,z)-.4, z, hx:2.6, h:3.4, hz:2.1, ry, k:'hut'});
+    for (const e of [1,-1]) out.boxes.push({x:0, z:-4+e*4.15, y:-1.2, hx:1.75, h:1.32, hz:.62, ry:0, k:'stair'}, {x:0, z:-4+e*3.72, y:-1.2, hx:1.55, h:1.6, hz:.55, ry:0, k:'stair'}, {x:0, z:-4+e*3.3, y:-1.2, hx:1.35, h:1.72, hz:.4, ry:0, k:'stair'});   // steps up from the ice onto the island
     for (const [x,z] of W.tents) out.rocks.push({x, z, s:0, r:1.35, top:2, ry:0, hide:true});
   }
   if (W.id === 0) {
@@ -197,6 +250,8 @@ function scatter(W) {
   if (W.id === 0) { for (let i=0;i<8;i++) { const a = i/8*TAU+.2; post(W.garden[0]+Math.cos(a)*3.1,W.garden[1]+Math.sin(a)*3.1,.32,1.1); } post(34.6,-6.2,.62,1.9); post(W.cabin.x+3.5,W.cabin.z+2.7,.3,1); const b = out.boxes.find(q => q.k === 'bridge'); for (const d of [-1.12,1.12]) { const [x, z] = at(b,0,d); out.boxes.push({x, z, ry:b.ry, y:.2, hx:7.2, h:.92, hz:.05, k:'low'}); } }
   else if (W.id === 2) { for (const c of W.chimes) post(c[0],c[1],.55,1.4); post(W.shell[0],W.shell[1],.8,1.2); post(PEARL[0],PEARL[1],.7,1.3); for (const q of W.parasols) post(q[0],q[1],.12,2.4); for (const [x,z,ry] of W.shacks) for (const [a,b] of [[-2.2,-1.8],[2.2,-1.8],[-2.2,1.8],[2.2,1.8]]) { const [px, pz] = at({x,z,ry},a,b); post(px,pz,.12,2.3); } }
   else if (W.id === 3) { for (const q of [...W.stands]) post(q[0],q[1],.62,1.5); for (const q of W.boards) post(q[0],q[1]-.1,.55,2); for (const q of LAMPS6) post(q[0],q[1],.3,2.4); for (const q of W.poles) post(q[0],q[1],.16,5); for (const q of W.tables) post(q[0],q[1],1.15,1); for (const q of BOXES9) post(q.x,q.z,.5,1.2); for (let i=0;i<6;i++) { const a = i/6*TAU; post(ISLE[0]+Math.cos(a)*2.7,ISLE[1]+Math.sin(a)*2.7,.2,4); } post(...ISLE,.7,1); for (const x of [-4.6,4.6]) for (const z of [-12.4,-20.2]) post(x,z,.24,5); for (const x of [-2,2]) post(x,-15,.26,4); for (const x of [-3.2,3.2]) post(x,33.4,.4,4.5); }
+  else if (W.id === 4) { for (const pr of SWITCH) for (const q of pr) post(q[0],q[1],.42,1.5); for (const z of [-40,-33,-26,-19]) post(33.3,z,.16,4); for (const [x,z] of [[27,39.4],[30.4,39.4]]) post(x,z,.1,3); for (let z=-39;z<=39;z+=13) if (Math.abs(z) > 5) post(coast(z)+3.6,z,.3,6); }
+  else if (W.id === 5) { for (const q of W.old) post(q[0],q[1],1.15,9); for (const q of STONES) post(q[0],q[1],.75,1.6); for (const q of BUDS.flat()) post(q[0],q[1],.28,1.1); post(BLOOM[0],BLOOM[1],.6,1.2); post(MSTONE[0],MSTONE[1],.75,1.8); for (const q of LENS) post(q[0],q[1],.6,1.9); post(W.tree[0],W.tree[1],1.7,12); for (const x of SPAN) for (const d of [-1.75,1.75]) for (const z of [-13.4,-28.6]) post(x+d,z,.24,2); }
   else { for (const [q, r, t] of [[W.sun,1.05,2.6],[W.moon,1.05,2.6],[W.iceStone,1.05,2.6],[W.star,1.05,2.6],[W.brazier,.72,1.4],[[W.heart[0]-3.2,W.heart[1]],.9,1.9],[W.snowman,.6,2.2],[[-8,-71],.1,3.6],[[8,-71],.1,3.6]]) post(q[0],q[1],r,t); }
   return out;
 }
@@ -204,17 +259,23 @@ const SCENE = WORLDS.map(scatter);
 
 const body = (x, y, z) => ({x, y, z, vx:0, vy:0, vz:0, yaw:Math.PI, g:true, coy:0, buf:0, pj:false, pa:false, gl:1.3, cast:0, cp:0, sit:-1, em:'', et:0, sp:0, wg:4, fl:0, sw:0, rd:0, fp:0, fs:null, fw:0, rx:x, ry:y, rz:z});
 function create(w = 0, keep) {
-  const W = WORLDS[w], [x, z] = W.start, s = {w, time:0, p:[-1,1].map(d => body(x+d*.8, W.H(x+d*.8, z), z)), link:null, req:null, cool:0, duo:null, h:W.hearts.map(() => 0),
-    pz:{sun:0, moon:0, gate:false, ice:0, lake:false, star:0, fire:false, ...(w === 2 && {low:0, lv:0, pearl:false, wake:false, wx:COVE[0], wy:2.6, wz:COVE[1], wt:0, beam:false, seq:keep?.seq|0, note:0, nt:0, bad:0, bells:false, b:0, dir:1}), ...(w === 3 && {seq:keep?.seq|0, d0:0, d1:0, d2:0, d3:0, c0:false, c1:false, deco:false, lit:0, lt:0, path:false, n0:false, n1:false, n2:false, n3:false, g0:-1, g1:-1, gt:0, miss:0, mb:-1, keep:false}), ...(w === 0 && {tr:keep?.tr|0, dm:keep?.dm|0})}, done:false, falls:0};
+  const W = WORLDS[w], [x, z] = W.start, s = {w, time:0, p:[-1,1].map(d => W.yaw ? {...body(x, W.H(x, z), z-d*.8), yaw:W.yaw} : body(x+d*.8, W.H(x+d*.8, z), z)), link:null, req:null, cool:0, duo:null, h:W.hearts.map(() => 0),
+    pz:{sun:0, moon:0, gate:false, ice:0, lake:false, star:0, fire:false, ...(w === 2 && {low:0, lv:0, pearl:false, wake:false, wx:COVE[0], wy:2.6, wz:COVE[1], wt:0, beam:false, seq:keep?.seq|0, note:0, nt:0, bad:0, bells:false, b:0, dir:1}), ...(w === 3 && {seq:keep?.seq|0, d0:0, d1:0, d2:0, d3:0, c0:false, c1:false, deco:false, lit:0, lt:0, path:false, n0:false, n1:false, n2:false, n3:false, g0:-1, g1:-1, gt:0, miss:0, mb:-1, keep:false}), ...(w === 4 && {seq:keep?.seq|0, rain:false, u0:false, u1:false, um:false, op:false, cross:false, st:0, wr:0, wy:0, wi:0, k0:0, k1:0, food:false, li:0, s0:0, s1:0}), ...(w === 5 && {seq:keep?.seq|0, fk:0, mt:0, wr:0, wy:0, wi:0, u0:false, u1:false, b0:0, b1:0, over:false, x0:0, x1:0, x2:0, y0:0, y1:0, y2:0, al:0, open:false}), ...(w === 0 && {tr:keep?.tr|0, dm:keep?.dm|0})}, done:false, falls:0};
   if (keep?.link) link(s, keep.link.leader); return s;
 }
-const KEEP = [[-7.4,-6.4],[7.4,-6.4],[0,-10.6]];  // where the mountain lantern, the seashell and the wedding arch stand in the Sanctuary
+const KEEP = [[-7.4,-6.4],[7.4,-6.4],[0,-10.6],[-9.4,1.6],[9.4,2]];  // where the mountain lantern, the seashell, the wedding arch, the waterfront lamp and the glowing flower stand in the Sanctuary
 // solid things that depend on the puzzles
 function dynamic(s) {
   const a = [], P = s.pz;
   if (s.w === 3 && P.path) for (const [x,z] of LEAVES) a.push({x, z, y:-.4, h:.42, hx:1.12, hz:1.12, ry:0, disc:1.12});
   if (s.w === 0 && P.dm) NEST.SLOTS.forEach(([, x, z, i], k) => { if (P.dm>>k&1) { const X = i ? HOME.cabin.x+x : x, Z = i ? HOME.cabin.z+z : z, d = i ? .24 : .62; a.push({x:X, z:Z, y:i ? .6 : homeH(X,Z)-.2, h:1.25, hx:d, hz:d, ry:0, disc:d}); } });
-  if (s.w === 0) for (const [bit, x, z, d] of [[1,...KEEP[0],.5],[2,...KEEP[1],.5],[4,KEEP[2][0]-1.75,KEEP[2][1],.28],[4,KEEP[2][0]+1.75,KEEP[2][1],.28]]) if (P.tr & bit) a.push({x, z, y:0, h:3, hx:d, hz:d, ry:0, disc:d});
+  if (s.w === 0) for (const [bit, x, z, d] of [[1,...KEEP[0],.5],[2,...KEEP[1],.5],[4,KEEP[2][0]-1.75,KEEP[2][1],.28],[4,KEEP[2][0]+1.75,KEEP[2][1],.28],[8,...KEEP[3],.5],[16,...KEEP[4],.5]]) if (P.tr & bit) a.push({x, z, y:0, h:3, hx:d, hz:d, ry:0, disc:d});
+  if (s.w === 4 && !P.cross && !P.op) a.push({x:STREET[1]+.3, z:0, y:-1, h:9, hx:.3, hz:47, ry:0, k:'low'});   // the downpour: nobody crosses it without the umbrella
+  if (s.w === 5) {
+    FORKS.forEach((f, k) => LANES.forEach((x, i) => { if (P.fk <= k || TRAILS[P.seq][k] !== i) a.push({x, z:f-1.3, y:-.5, h:4.6, hx:2.5, hz:.55, ry:0, k:'thorn'}); }));
+    if (P.over || P.b0 > 0) a.push({x:SPAN[1], z:RAV, y:-.4, h:.46, hx:1.45, hz:8, ry:0, k:'span'}); if (P.over || P.b1 > 0) a.push({x:SPAN[0], z:RAV, y:-.4, h:.46, hx:1.45, hz:8, ry:0, k:'span'});
+    if (P.open) for (const [x,z] of PADS) a.push({x, z, y:-.4, h:.56, hx:1.35, hz:1.35, ry:0, disc:1.35, k:'pad'});
+    return a; }
   if (s.w !== 1) return a;
   if (!P.gate) a.push({x:0, y:0, z:20, hx:3.9, h:9.5, hz:.5, ry:0});
   const ice = (z, hz) => a.push({x:0, y:-.75, z, hx:1.7, h:.6, hz, ry:0});
@@ -243,7 +304,7 @@ function slide(W, sc, boxes, p, dx, dz) { // move over the ground, along steep s
 const SKID = 9; function skid(p, gx, gz) { const l = hyp(gx, gz), q = p.wd || [p.x, p.z, 0]; p.vx -= gx/l*24*DT; p.vz -= gz/l*24*DT; p.vy = -3; const v = hyp(p.vx, p.vz); if (v > SKID) { p.vx *= SKID/v; p.vz *= SKID/v; }
   if (hyp(p.x-q[0], p.z-q[1]) > .25) p.wd = [p.x, p.z, 0]; else { p.wd = [q[0], q[1], q[2]+1]; if (q[2] > 30) { p.g = true; p.coy = 7; p.vy = 0; p.vx *= .5; p.vz *= .5; p.gl = 1.3; } } }
 function fall(W, boxes, p, hold) {
-  if (p.vy < 0 && hold && !p.g && p.gl > 0) { p.gl -= DT; p.vy = Math.max(p.vy, -2)+(-2-Math.max(p.vy, -2))*.12; } else p.vy = Math.max(-24, p.vy-GRAV*DT*(p.vy > 0 && !hold ? 2 : 1));
+  if (p.vy < 0 && hold && !p.g && p.gl > 0) { p.gl -= DT; p.vy = Math.max(p.vy, -2)+(-2-Math.max(p.vy, -2))*.12; } else p.vy = Math.max(-24, p.vy-GRAV*DT*(p.vy > 0 && !hold && !(p.fp > 0) ? 2 : 1));
   const was = p.y; p.y += p.vy*DT; const g = ground(W, boxes, p.x, p.z, Math.max(was, p.y)), stick = p.g && p.vy <= 0 ? .34 : 0;
   if (p.vy <= 0 && p.y <= g+stick) { const e = .2, gx = (W.H(p.x+e,p.z)-W.H(p.x-e,p.z))/(2*e), gz = (W.H(p.x,p.z+e)-W.H(p.x,p.z-e))/(2*e), steep = hyp(gx, gz) > 1.45 && g <= W.H(p.x, p.z)+.01;
     p.y = g; p.vy = 0; if (steep) { p.g = false; p.coy = 0; skid(p, gx, gz); } else { p.g = true; p.coy = 7; p.gl = 1.3; p.wd = 0; } }
@@ -301,7 +362,7 @@ function sitTogether(s, from, sun) { const [a, b] = s.p, W = WORLDS[s.w], f = s.
 const TWO = {hug:170, five:75, flower:150, dance:1500, 'pose:hug':900, 'pose:five':900, 'pose:stand':900}, ASK = ['hand','sit2','sun',...Object.keys(TWO)];
 function stand(s, n) { const W = WORLDS[s.w], up = p => { const i = p.sit; if (i >= 100) { p.sit = -1; p.vx = p.vy = p.vz = 0; p.g = true; return; } if (!W.seats[i]) return; const q = seatAt(s, i); p.sit = -1; if (q.boat) { const e = GOA.land[s.pz.b > .5 ? 1 : 0], home = s.pz.b === 0 || s.pz.b === 1; if (home) { p.x = e[0]+(i ? .5 : -.5); p.z = e[1]+(i ? .4 : -.4); p.y = Math.max(W.H(p.x, p.z), s.pz.b ? -9 : W.jetty.top); } else { p.x = q.x+Math.cos(q.ry)*(i ? 1.7 : -1.7); p.z = q.z-Math.sin(q.ry)*(i ? 1.7 : -1.7); p.y = s.pz.lv-.5; } p.vx = p.vy = p.vz = 0; p.g = home; return; } const f = q.back ? -.78 : .78; p.x = q.x+Math.sin(q.ry)*f; p.z = q.z+Math.cos(q.ry)*f; p.y = Math.max(W.H(p.x,p.z), q.y ? seatY(W, q) : -99); p.yaw = q.ry; p.vx = p.vy = p.vz = 0; p.g = true; }; up(s.p[n]); if (s.link) { up(s.p[1-n]); link(s, s.link.leader); } }
 function release(s) { if (s.link) { s.link = null; s.cool = 25; } }
-const GO = /^go:(world:[0-3]|classic:[0-4])$/;
+const GO = /^go:(world:[0-5]|classic:[0-4])$/;
 // requests: hand, hug, five, lead (swap who leads), go:<world or classic level>
 function act(s, n, what) {
   const p = s.p[n], o = s.p[1-n], W = WORLDS[s.w]; if (typeof what !== 'string' || what.length > 24) return;
@@ -324,7 +385,7 @@ function act(s, n, what) {
   if (ok && s.req && s.req.from !== n && s.req.kind === what) return act(s, n, 'yes');
   if (ok && !s.req && (!s.duo || what.startsWith('go:')) && s.cool <= 0) s.req = {from:n, kind:what, t:what.startsWith('go:') ? 900 : 480};
 }
-function respawn(s, p, n) { const W = WORLDS[s.w], [x, z] = W.checks[p.cp]; release(s); s.falls++; p.fs = null; if (W.fly) { Object.assign(p, {x:p.rx, y:p.ry+1.2, z:p.rz, vx:0, vy:0, vz:0, g:false, sit:-1, fl:0, sw:0}); return; } Object.assign(p, {x:x+(n ? .8 : -.8), z, vx:0, vy:0, vz:0, g:false, sit:-1}); p.y = W.H(p.x, p.z)+1.2; }
+function respawn(s, p, n) { const W = WORLDS[s.w], [x, z] = W.checks[p.cp]; release(s); s.falls++; p.fs = null; if (W.fly || W.near) { Object.assign(p, {x:p.rx, y:p.ry+1.2, z:p.rz, vx:0, vy:0, vz:0, g:false, sit:-1, fl:0, sw:0}); return; } Object.assign(p, {x:x+(n ? .8 : -.8), z, vx:0, vy:0, vz:0, g:false, sit:-1}); p.y = W.H(p.x, p.z)+1.2; }
 
 function step(s, inp) {
   const W = WORLDS[s.w], sc = SCENE[s.w], boxes = [...sc.boxes, ...dynamic(s)], P = s.pz; s.time++; s.cool--;
@@ -333,7 +394,7 @@ function step(s, inp) {
   for (const k of ['sun','moon','ice','star']) if (P[k] > 0) P[k]--;
   s.p.forEach((p, n) => { const i = inp[n]; if (p.cast > 0) p.cast--; if (p.et > 0) p.et--; if (p.fw > 0) p.fw--; if (p.fs) angling(s, p, n, i); else if (i.a && !p.pa && p.sit < 0 && !s.duo) { p.cast = 42; magic(s, W, p, n); } p.pa = !!i.a; if (p.sit < 0) p.sn = 0; else if (hyp(i.x || 0, i.z || 0) > .5 || i.j) { p.sn = (p.sn || 0)+.025; if (p.sn > .99) { stand(s, n); p.pj = true; } } else p.sn = 1; }); // sitting down while still pushing the stick keeps you seated until you let go, or push on for a moment
   if (P.sun > 0 && P.moon > 0) P.gate = true;
-  if (s.w === 2) goaStep(s, P); if (s.w === 3) wedStep(s, P);
+  if (s.w === 2) goaStep(s, P); if (s.w === 3) wedStep(s, P); if (s.w === 4) mumStep(s, P); if (s.w === 5) forStep(s, P);
   const still = {x:0, z:0}, L0 = s.link;
   if (s.duo) { const [a, b] = s.p, D = s.duo, dx = b.x-a.x, dz = b.z-a.z, d = hyp(dx, dz) || 1, go = (p, x, z, k) => slide(W, sc, boxes, p, clamp((x-p.x)*k, -.09, .09), clamp((z-p.z)*k, -.09, .09));
     if (D.k === 'dance') { D.a += .019; const q = .39+.05*Math.sin(D.n*.05), x = Math.sin(D.a)*q, z = Math.cos(D.a)*q; go(a, D.x-x, D.z-z, .14); go(b, D.x+x, D.z+z, .14); a.yaw += turn(D.a-a.yaw)*.15; b.yaw += turn(D.a+Math.PI-b.yaw)*.15; }
@@ -358,6 +419,69 @@ function step(s, inp) {
   });
   if (s.w === 1 && P.fire && s.p.every(p => p.sit >= 0 && p.sit < 100)) s.done = true;
   if (s.w === 2 && P.pearl && P.beam && P.bells && s.p.every(p => p.sit === 2 || p.sit === 3)) s.done = true;
+}
+// ---------- the forest's three puzzles ----------
+const lensAt = s => { const left = [0,1,2].filter(i => !(s.pz.al>>i&1)); return left.length ? left[Math.floor(s.time/150)%left.length] : 1; };                                                      // which crystal both lenses point at
+function forStep(s, P) {
+  s.p.forEach((p, n) => { if (p.fp > 0) p.fp--; if (p.g && FOR.H(p.x, p.z) > -.3 && p.y < 4 && Math.abs(p.z-RAV) > 8.2) { p.rx = p.x; p.ry = p.y; p.rz = p.z; }
+    if (p.g && p.sit < 0 && !s.duo && SHROOMS.some(q => hyp(p.x-q[0], p.z-q[1]) < 1 && p.y > FOR.H(q[0], q[1])+.3)) { p.vy = 10.6; p.g = false; p.coy = 0; p.fp = 42; if (s.link) { const o = s.p[1-n]; if (o.g) { o.vy = 10.6; o.g = false; o.coy = 0; o.fp = 42; } } } });
+  for (const k of ['mt','x0','x1','x2','y0','y1','y2']) if (P[k] > 0) P[k]--;
+  const [a, b] = s.p; if (hyp(a.x-BLOOM[0], a.z-BLOOM[1]) > 4.6) P.u0 = false; if (hyp(b.x-MSTONE[0], b.z-MSTONE[1]) > 4.6) P.u1 = false;
+  P.b0 = P.u0 ? 150 : Math.max(0, P.b0-1); P.b1 = P.u1 ? 150 : Math.max(0, P.b1-1);
+  if (!P.over && P.fk === 3 && s.p.every(p => p.z < RAV-7.4 && p.g)) P.over = true;
+  if (P.open && s.link && s.p.every(p => hyp(p.x-FOR.tree[0], p.z-FOR.tree[1]) < 8)) s.done = true;
+}
+function forMagic(s, P, p, n) {
+  const at = (q, d) => hyp(p.x-q[0], p.z-q[1]) < d;
+  if (P.fk < 3) { if (n) { if (at(STONES[P.fk], 4)) P.mt = 1500; return; } let i = -1, d = 2.9; BUDS[P.fk].forEach((q, k) => { const e = hyp(p.x-q[0], p.z-q[1]); if (e < d) { d = e; i = k; } }); if (i < 0) return;
+    if (!P.mt) { P.wr++; P.wy = 2; } else if (TRAILS[P.seq][P.fk] === i) { P.fk++; P.mt = 0; } else { P.wr++; P.wy = 1; P.mt = 0; } P.wi = i; return; }
+  if (!P.over) { if (!n && at(BLOOM, 3.8)) P.u0 = true; if (n && at(MSTONE, 3.8)) P.u1 = true; return; }
+  if (!P.open && at(LENS[n], 3.6)) { const i = lensAt(s); if (P.al>>i&1) return; P[(n ? 'y' : 'x')+i] = 600; if (P['x'+i] > 0 && P['y'+i] > 0) { P.al |= 1<<i; P['x'+i] = P['y'+i] = 0; if (P.al === 7) P.open = true; } }
+}
+const WAY = ['left','middle','right'];
+function forHint(s, me) {
+  const P = s.pz, p = s.p[me], o = 1-me, near = (q, d) => hyp(p.x-q[0], p.z-q[1]) < d;
+  if (P.fk < 3) { const st = STONES[P.fk]; if (!s.p.some(q => hyp(q.x-st[0], q.z-st[1]) < 14)) return P.fk ? 'Follow the open trail to the next fork' : 'Follow the lanterns over the little bridge';
+    if (P.mt > 0) return me ? `Silver footprints lead to the ${WAY[TRAILS[P.seq][P.fk]]} trail. Tell Austin` : 'Saili can see footprints. Ask her which flower to wake';
+    return me ? near(st, 4) ? 'Use magic to call the moonlight' : 'Saili: the moonstone in the middle is waiting for you' : 'Austin: the way is hidden. Saili’s moonlight comes first'; }
+  if (!P.over) { const n = P.b0 > 0 || P.b1 > 0 || P.u0 || P.u1, north = s.p[1].z < RAV-6.5;
+    if (!north) return me ? P.b0 > 0 ? 'Saili: the bridge on the right is open. Cross while Austin holds it' : 'Saili: wait by the vine posts on the right. Austin can open a bridge' : P.u0 ? 'Stay by the bloom to keep the bridge open for Saili' : near(BLOOM, 3.8) ? 'Use magic to open the sun bloom' : 'Austin: a golden bloom sleeps on the left bank';
+    return me ? P.u1 ? 'Stay by the moonstone to keep the bridge open for Austin' : near(MSTONE, 3.8) ? 'Use magic to wake the moonstone' : 'Saili: find the moonstone on this side and open a bridge for Austin' : P.b1 > 0 ? 'Austin: the bridge on the left is open. Cross while Saili holds it' : 'Austin: Saili is across. Wait by the vine posts on the left'; }
+  if (!P.open) { const i = lensAt(s), mine = me ? 'y' : 'x', his = me ? 'x' : 'y', wait = [0,1,2].find(k => P[his+k] > 0), own = [0,1,2].find(k => P[mine+k] > 0);
+    if (!near(LENS[me], 3.6)) return `${NAME[me]}: stand at the ${me ? 'silver lens on the right' : 'golden lens on the left'}`;
+    if (wait != null) return `${NAME[o]} lit the ${WAY[wait]} crystal. Send your light when your lens points there`; if (own != null) return `Now ${NAME[o]} must light the ${WAY[own]} crystal too`;
+    return `Your lens points to the ${WAY[i]} crystal. Agree on one, then both use magic`; }
+  return s.p.every(q => hyp(q.x-FOR.tree[0], q.z-FOR.tree[1]) < 8) ? 'Hold hands beneath the old tree' : 'The way is open. Cross the lake to the old tree together';
+}
+// ---------- Mumbai's three puzzles ----------
+const togetherIn = (s, d) => hyp(s.p[0].x-s.p[1].x, s.p[0].z-s.p[1].z) < d;
+function mumStep(s, P) {
+  for (const p of s.p) if (p.g && p.x > coast(p.z)+1.2 && p.x < 36.5) { p.rx = p.x; p.ry = p.y; p.rz = p.z; }
+  if (!P.rain && (s.time > 1500 || s.p.some(p => hyp(p.x-MUM.start[0], p.z-MUM.start[1]) > 7))) P.rain = true;
+  s.p.forEach((p, n) => { if (hyp(p.x-MUM.parts[n][0], p.z-MUM.parts[n][1]) < 1.7) P['u'+n] = true; for (const k of ['k','s']) if (P[k+n] > 0) P[k+n]--; });
+  if (P.u0 && P.u1 && !P.um && togetherIn(s, 2.3)) P.um = true;
+  P.op = P.um && togetherIn(s, P.op ? 3.4 : 2.7);
+  if (P.um && !P.cross && s.p.every(p => p.x < STREET[0]-.3)) P.cross = true;
+  if (P.li === 3 && !s.done && s.p.every(p => p.sit === 0 || p.sit === 1)) s.done = true;
+}
+function mumMagic(s, P, p, n) {
+  const at = (q, d) => hyp(p.x-q[0], p.z-q[1]) < d; if (!P.cross) return;
+  if (!P.food) {
+    if (P.st === 5) { if (at(MUM.fire, 4.2)) { P['k'+n] = 900; if (P.k0 > 0 && P.k1 > 0) { P.food = true; P.k0 = P.k1 = 0; } } return; }
+    let i = -1, b = 2.7; STALLS.forEach((q, k) => { const d = hyp(p.x-q[0], p.z-q[1]); if (d < b) { b = d; i = k; } }); if (i < 0) return;
+    if (P.st%2 === n) { P.wr++; P.wy = 2; P.wi = i; } else if (ORDER[P.seq][P.st] === i) P.st++; else { P.wr++; P.wy = 1; P.wi = i; } return; }   // whoever reads a line cannot fetch it
+  if (P.li < 3 && at(SWITCH[P.li][n], 3.1)) { P['s'+n] = 900; if (P.s0 > 0 && P.s1 > 0) { P.li++; P.s0 = P.s1 = 0; } }
+}
+const NTH = ['First','Second','Third','Fourth','Last'];
+function mumHint(s, me) {
+  const P = s.pz, p = s.p[me], o = 1-me, near = (q, d) => hyp(p.x-q[0], p.z-q[1]) < d, both = P.u0 && P.u1;
+  if (!P.um) { if (both) return 'Bring the two halves of the umbrella together'; if (!P.rain) return ''; if (P['u'+me]) return `You have the ${me ? 'canopy' : 'handle'}. ${NAME[o]} is still looking for the ${me ? 'handle' : 'canopy'}`; return me ? 'Saili: something lavender is glowing on the platform, north of the station' : 'Austin: something golden is glowing at the bus stop, south of the station'; }
+  if (!P.cross) return P.op ? 'Cross the street together under the umbrella' : 'The rain is too heavy to cross alone. Stay close to share the umbrella';
+  if (!P.food) { if (P.st === 5) return P['k'+me] ? `${NAME[o]}: use magic at the counter too` : P['k'+o] ? 'Now you: use magic at the counter' : 'Everything is here. Both use magic at the counter to cook';
+    if (P.st === 0 && !s.p.some(q => hyp(q.x-MUM.fire[0], q.z-MUM.fire[1]) < 13)) return 'Something smells wonderful. Follow the lanterns to the food lane';
+    const i = STALLS.findIndex(q => near(q, 2.7)); return P.st%2 === me ? `${NTH[P.st]}: ${FOODS[ORDER[P.seq][P.st]]}. Tell ${NAME[o]} to fetch it` : `${NAME[o]} can read the next line. Fetch what ${NAME[o]} tells you${i >= 0 ? `. This stall has ${FOODS[i]}` : ''}`; }
+  if (P.li < 3) { const w = me ? 'north' : 'south'; if (near(SWITCH[P.li][me], 3.1)) return P['s'+me] ? `Yours is on. Waiting for ${NAME[o]}` : 'Use magic to pull the switch'; return P['s'+o] ? `${NAME[o]}’s switch is on. Quick, find yours to the ${w}` : ['Marine Drive is dark. Your first switch is at the '+w+' end','One stretch is lit. Walk towards each other to the next pair','Almost there. The last pair is close to the middle'][P.li]; }
+  return 'The rain has stopped. Sit on the two cushions on the sea wall';
 }
 // ---------- the wedding's three puzzles ----------
 const knows = (P, n) => P['n'+n] && P['n'+(n+2)], allNotes = P => P.n0 && P.n1 && P.n2 && P.n3, giftAt = P => { const [c, b] = GIFT[P.seq]; return BOXES9.findIndex(q => q.c === c && q.b === b); };
@@ -389,10 +513,10 @@ function goaStep(s, P) {
 const heartY = (w, i) => { const [x, z, air, at] = WORLDS[w].hearts[i]; return at != null ? at : air ? (x ? 11.4 : 1.9) : Math.max(-.1, w === 0 && i === 2 ? .4 : WORLDS[w].H(x, z))+.95; };
 function magic(s, W, p, n) {
   const at = (q, d = 3.2) => q && hyp(p.x-q[0], p.z-q[1]) < d, P = s.pz;
-  if (s.w === 3) return wedMagic(s, P, p, n);
+  if (s.w === 3) return wedMagic(s, P, p, n); if (s.w === 4) return mumMagic(s, P, p, n); if (s.w === 5) return forMagic(s, P, p, n);
   if (s.w === 2) { const on = P.lv < -1.8; if (n === 1 && at(W.shell)) P.low = Math.max(P.low, 1900); if (n === 0 && on && p.y < 0 && at(PEARL) && !P.pearl) { P.pearl = true; P.low = 900; }
     if (!P.bells && at(W.chimes[n], 4)) { if (SEQ[P.seq][P.note] === n) { P.note++; P.nt = 420; if (P.note === 6) { P.bells = true; P.nt = 0; } } else { P.note = SEQ[P.seq][0] === n ? 1 : 0; P.nt = P.note ? 420 : 0; P.bad++; } } return; }
-  if (n === 0) { if (at(W.sun)) P.sun = 1500; if (at(W.brazier, 3.6)) P.lake = true; if (at(W.fire, 4.2)) P.fire = true; }
+  if (n === 0) { if (at(W.sun)) P.sun = 1500; if (at(W.brazier, 4.6)) P.lake = true; if (at(W.fire, 4.2)) P.fire = true; }
   else { if (at(W.moon)) P.moon = 1500; if (at(W.iceStone, 3.6)) P.ice = 960; if (at(W.star, 4)) P.star = 1200; }
 }
 const NAME = ['Austin','Saili'], FLOWER = ['','marigold','rose','jasmine','lotus'], BOXC = ['rose','blue','cream'], RIB = ['gold','green','violet'];
@@ -413,7 +537,7 @@ function hint(s, me = 0) {
   const [a, b] = s.p, P = s.pz, S = Math.max(a.z, b.z), N = Math.min(a.z, b.z);
   if (s.w === 0) return '';
   if (s.done) return '';
-  if (s.w === 3) return wedHint(s, me);
+  if (s.w === 3) return wedHint(s, me); if (s.w === 4) return mumHint(s, me); if (s.w === 5) return forHint(s, me);
   if (s.w === 2) { const at = (q, d) => s.p.some(p => hyp(p.x-q[0], p.z-q[1]) < d), W = GOA, n = P.pearl+P.beam+P.bells;
     if (!P.pearl && P.low > 0 && P.lv < -.4) return 'Austin: run out over the wet sand and light the sunken pearl'; if (!P.pearl && at(W.shell, 7)) return 'Saili: use magic at the moon shell to pull the tide out';
     if (!P.bells && s.p.some(p => W.chimes.some(q => hyp(p.x-q[0], p.z-q[1]) < 9))) return P.note ? `${['Austin','Saili'][SEQ[P.seq][P.note]]} plays next` : 'Play the lanterns’ tune: gold for Austin, lavender for Saili';
@@ -429,6 +553,6 @@ function hint(s, me = 0) {
   if (!P.fire) return 'Austin: light the campfire';
   return 'Sit by the fire together';
 }
-return {dynamic, WED, POND, ISLE, TERR, DECO, GIFT, LAMPS6, LEAVES, BOXES9, KEEP, FLOWER, giftAt, allNotes, wedNote, SUN, GO, ASK, blocked, SEQ, GOA, COVE, SLOT, HEAD, ISLET, PEARL, shore, boatAt, seatAt, FISH, water, riverD, rim2, homeSeat:seatY, LEVEL, PEAK, TRAIL, RIVER, LAKE2, BRIDGE, RAMP, seg, WORLDS, SCENE, STAR_STEPS, GORGE, LAKE, rim, create, step, act, release, near, hint, heartY, clamp, sm, turn, rng};
+return {FOR, LANES, FORKS, LANE, HID, RAV, ISLET5, TRAILS, STONES, BUDS, BLOOM, MSTONE, SPAN, LENS, STARS3, PADS, SHROOMS, lensAt, WAY, MUM, FOODS, ORDER, DISH, STALLS, SWITCH, STREET, PIER, coast, dynamic, WED, POND, ISLE, TERR, DECO, GIFT, LAMPS6, LEAVES, BOXES9, KEEP, FLOWER, giftAt, allNotes, wedNote, SUN, GO, ASK, blocked, SEQ, GOA, COVE, SLOT, HEAD, ISLET, PEARL, shore, boatAt, seatAt, FISH, water, riverD, rim2, homeSeat:seatY, LEVEL, PEAK, TRAIL, RIVER, LAKE2, BRIDGE, RAMP, seg, WORLDS, SCENE, STAR_STEPS, GORGE, LAKE, rim, create, step, act, release, near, hint, heartY, clamp, sm, turn, rng};
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
