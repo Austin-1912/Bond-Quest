@@ -1,5 +1,8 @@
 # Progress
 
+## Version 16: visual effects, step 6
+- Light through leaves and snow: leaves, grass and flowers glow in their own colour when the sun is behind them, and Himachal's snow carries light into its shaded side. Worked out from the sunlight that is there already; no extra drawing. Strongest in the Sanctuary, Goa and the wedding, faint in the moonlit forest. Settings, Visual effects has the switch.
+
 ## Version 15: visual effects, step 5
 - Soft sun shadows in Balanced and High: crisp where they start, softer with distance. Only the two characters and large things cast them. The shadow area moves in whole steps, so edges stay still while walking. Performance has none, as before. Settings, Visual effects has the switch; off removes sun shadows and is the biggest single saving.
 
