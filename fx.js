@@ -2,7 +2,7 @@
 // 1. Contact shadows (a light form of ambient occlusion): soft darkening where things meet the ground. No extra pass over the scene:
 //    each world gets small patches bent to the shape of its ground, drawn a few dozen metres around you, and one patch under each of you.
 const FX = (() => {
-const T = THREE, hyp = Math.hypot, {clamp} = Sim, on = {ao:true, grd:true, sky:true, par:true, shd:true, sss:true}, SKIP = new Set(['isle','stack','jetty','bridge','shack','plank','span','pad','shroom','step']);
+const T = THREE, hyp = Math.hypot, {clamp} = Sim, on = {ao:true, grd:true, sky:true, par:true, shd:true, sss:true, col:true}, SKIP = new Set(['isle','stack','jetty','bridge','shack','plank','span','pad','shroom','step']);
 const TINT = [[.40,.27,.46],[.34,.32,.56],[.50,.33,.34],[.40,.26,.42],[.30,.26,.44],[.20,.18,.40]]; // what the ground is multiplied by in the deepest shade, per world
 const camAt = {value:new T.Vector3()}, reach = {value:52};
 let W, root = null, dyn = null, key = '', feet = [], petP = null;
@@ -204,5 +204,14 @@ outgoingLight+=diffuseColor.rgb*directionalLights[0].color*(vec3(.16,.27,.46)*w*
 #endif
 #include <opaque_fragment>`;
 function glows(m, snow) { m.defines = {...m.defines}; if (on.sss) m.defines.SSS = 1; freshL.push(m); const f = m.onBeforeCompile, k = m.customProgramCacheKey; m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>',snow ? SSSNOW : SSLEAF); }; m.customProgramCacheKey = () => k()+(snow ? 'sn' : 'lf'); return m; }
-return {glows, sunny, aimSun, look, sunDirty:size => sunWas !== (on.shd && size > 0), on, init, build, frame, ground, pal, light, skyDirty, SKYFX};
+// 7. Colour finish. Worked into the last line of every material, so there is no second pass over the screen: a little more depth and richness,
+//    gold in the lights, plum in the shadows, and bright places keep their colour instead of bleaching to white.
+{ const C = T.ShaderChunk, k = 'colorspace_fragment'; C[k] = `#ifdef TONE_MAPPING
+{vec3 g=sqrt(max(gl_FragColor.rgb,0.));float m=max(max(g.r,g.g),max(g.b,1.));g=mix(g/m,min(g,1.),.5);
+g*=0.9113+g*(0.5358-0.4487*g);float l=dot(g,vec3(.30,.59,.11)),s=max(g.r,max(g.g,g.b))-min(g.r,min(g.g,g.b));
+gl_FragColor.rgb=mix(vec3(l),g,1.18-.13*s)*(vec3(1.01,1.003,1.012)+min(s,.4)*mix(vec3(-.02,-.07,.06),vec3(.085,.01,-.11),l));} // this also turns the light into screen colours
+#else
+`+C[k]+'\n#endif\n'; }
+function tone(R) { const t = on.col ? T.CustomToneMapping : T.NoToneMapping; if (R.toneMapping !== t) R.toneMapping = t; }
+return {tone, glows, sunny, aimSun, look, sunDirty:size => sunWas !== (on.shd && size > 0), on, init, build, frame, ground, pal, light, skyDirty, SKYFX};
 })();
