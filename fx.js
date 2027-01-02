@@ -2,7 +2,7 @@
 // 1. Contact shadows (a light form of ambient occlusion): soft darkening where things meet the ground. No extra pass over the scene:
 //    each world gets small patches bent to the shape of its ground, drawn a few dozen metres around you, and one patch under each of you.
 const FX = (() => {
-const T = THREE, hyp = Math.hypot, {clamp} = Sim, on = {ao:true, grd:true, sky:true, par:true}, SKIP = new Set(['isle','stack','jetty','bridge','shack','plank','span','pad','shroom','step']);
+const T = THREE, hyp = Math.hypot, {clamp} = Sim, on = {ao:true, grd:true, sky:true, par:true, shd:true}, SKIP = new Set(['isle','stack','jetty','bridge','shack','plank','span','pad','shroom','step']);
 const TINT = [[.40,.27,.46],[.34,.32,.56],[.50,.33,.34],[.40,.26,.42],[.30,.26,.44],[.20,.18,.40]]; // what the ground is multiplied by in the deepest shade, per world
 const camAt = {value:new T.Vector3()}, reach = {value:52};
 let W, root = null, dyn = null, key = '', feet = [], petP = null;
@@ -174,5 +174,21 @@ function air(group, q, X) { const {uT, uNight, K} = X, w = W.id, r = Sim.rng(77+
       fragmentShader:'varying float f;void main(){float r=length(gl_PointCoord*2.-1.);gl_FragColor=vec4(.88,.93,1.,(1.-smoothstep(.35,1.,r))*f);\n#include <colorspace_fragment>\n}'})); }
   if (par) { par.frustumCulled = false; par.onBeforeRender = (R, sc, cm) => { R.getDrawingBufferSize(buf); pu.ph.value = buf.y*.5*cm.projectionMatrix.elements[5]; }; par.renderOrder = 5; par.castShadow = par.receiveShadow = false; group.add(par); } show(); }
 function show() { if (par) par.visible = on.par; for (const o of old) o.visible = !on.par; }
-return {on, init, build, frame, ground, pal, light, skyDirty, SKYFX};
+// 5. Soft sun shadows (Balanced and High). Only the two of you and large things cast them; small things have their contact shadow.
+//    The edge is crisp where a shadow starts and softens with the distance from what casts it. Off: no sun shadows at all.
+const HALF = 18, DEEP = 119.5; let sunWas = null;
+{ const C = T.ShaderChunk, k = 'shadowmap_pars_fragment', s = C[k], a = '#if defined( SHADOWMAP_TYPE_PCF )', f = 'float getShadow('; if (s.includes(a) && s.includes(f)) C[k] = s.replace(f,`#if defined( SHADOWMAP_TYPE_PCF_SOFT )
+float softSun(sampler2D m,vec3 c){float e=max(abs(c.x*2.-1.),abs(c.y*2.-1.));if(e>.995)return 1.;float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832,s=0.,k=0.,d;
+vec2 v=vec2(cos(n),sin(n))*${(.22/36).toFixed(5)};float z=c.z-${(.24/DEEP).toFixed(6)};
+d=unpackRGBAToDepth(texture2D(m,c.xy));if(d<c.z){s+=d;k+=1.;}d=unpackRGBAToDepth(texture2D(m,c.xy+v));if(d<z){s+=d;k+=1.;}d=unpackRGBAToDepth(texture2D(m,c.xy-v));if(d<z){s+=d;k+=1.;}v=vec2(-v.y,v.x);d=unpackRGBAToDepth(texture2D(m,c.xy+v));if(d<z){s+=d;k+=1.;}d=unpackRGBAToDepth(texture2D(m,c.xy-v));if(d<z){s+=d;k+=1.;}
+if(k<.5)return 1.;if(k>4.5)return smoothstep(.82,.99,e);float r=clamp((c.z-s/k)*${(DEEP*.042).toFixed(3)},.045,.30);s=0.;for(int i=0;i<SUNTAPS;i++){float q=sqrt((float(i)+.5)/float(SUNTAPS))*r,t=float(i)*2.39996+n;s+=step(c.z-q*${(.7/DEEP).toFixed(6)},unpackRGBAToDepth(texture2D(m,c.xy+vec2(cos(t),sin(t))*q*${(1/36).toFixed(6)})));}
+return mix(s/float(SUNTAPS),1.,smoothstep(.82,.99,e));}
+#endif
+`+f).replace(a,'#if defined( SHADOWMAP_TYPE_PCF_SOFT )\n\t\t\tshadow = softSun( shadowMap, shadowCoord.xyz );\n\t\t#elif defined( SHADOWMAP_TYPE_PCF )').replace(/SUNTAPS/g,'7'); }
+const v0 = new T.Vector3(), ax = new T.Vector3(), ay = new T.Vector3(), az = new T.Vector3();
+function sunny(R, sun, size, group, scene) { const o = on.shd && size > 0; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.enabled = sun.castShadow = o; const c = sun.shadow.camera; c.left = c.bottom = -HALF; c.right = c.top = HALF; c.updateProjectionMatrix(); sun.shadow.bias = -.0004; sun.shadow.normalBias = .035; if (sunWas !== o) { sunWas = o; scene.traverse(q => { if (q.material) for (const m of [].concat(q.material)) m.needsUpdate = true; }); }
+  if (group) group.traverse(q => { if (!q.isMesh || !q.castShadow) return; const g = q.geometry; g.boundingSphere || g.computeBoundingSphere(); let k = Math.max(q.scale.x,q.scale.y,q.scale.z); if (q.isInstancedMesh) { const e = q.instanceMatrix.array; k *= Math.max(hyp(e[0],e[1],e[2]),hyp(e[4],e[5],e[6])) || 1; } if (g.boundingSphere.radius*k < .8) q.castShadow = false; }); }
+// the lit square follows you in whole dots of the shadow picture, so edges stay still while you walk
+function aimSun(sun, f, dir, look, size) { const c = sun.target.position; c.set(f.x+look.x*7,f.y,f.z+look.z*7); az.copy(dir).multiplyScalar(60).add(v0.set(0,18,0)).normalize(); ax.set(0,1,0).cross(az).normalize(); ay.crossVectors(az,ax); const t = HALF*2/size*4, a = c.dot(ax), b = c.dot(ay), d = c.dot(az); c.copy(ax).multiplyScalar(Math.round(a/t)*t).addScaledVector(ay,Math.round(b/t)*t).addScaledVector(az,Math.round(d/2)*2); sun.position.copy(c).addScaledVector(az,68); }
+return {sunny, aimSun, look, sunDirty:size => sunWas !== (on.shd && size > 0), on, init, build, frame, ground, pal, light, skyDirty, SKYFX};
 })();

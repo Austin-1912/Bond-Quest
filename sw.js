@@ -1,5 +1,5 @@
 // Fresh files first; the saved copy is only used when there is no internet.
-const NAME = 'bond-quest-3d-14';
+const NAME = 'bond-quest-3d-15';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('bond-quest') && n !== NAME).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => { const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;

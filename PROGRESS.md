@@ -1,5 +1,8 @@
 # Progress
 
+## Version 15: visual effects, step 5
+- Soft sun shadows in Balanced and High: crisp where they start, softer with distance. Only the two characters and large things cast them. The shadow area moves in whole steps, so edges stay still while walking. Performance has none, as before. Settings, Visual effects has the switch; off removes sun shadows and is the biggest single saving.
+
 ## Version 14: the first three effects made lighter, and step 4, particles
 - Lighter: the sky is drawn last, so only the visible part is painted; below High the sky's light leans the existing light instead of being worked out per pixel; the ground does one texture lookup per pixel instead of two; contact shadows reach 36 m instead of 52 m.
 - Particles: snowflakes in Himachal, tumbling petals at the wedding, splashes in Mumbai's rain, fireflies in the forest that circle you while you hold hands. One draw per world, moved by the graphics chip. Settings, Visual effects has the switch.
